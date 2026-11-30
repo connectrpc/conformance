@@ -80,6 +80,13 @@ message ServerCompatRequest {
   // If it chooses to use a different certificate and key, it must send
   // back the corresponding certificate in the ServerCompatResponse.
   TLSCreds server_creds = 7;
+
+  // The lower-case header names on the server's allow list for a client's
+  // Leading-Metadata message. The server must configure its allow list
+  // with exactly these names.
+  //
+  // This will always be empty unless protocol is PROTOCOL_CONNECT_WEBSOCKET.
+  repeated string websocket_allowed_headers = 8;
 }
 
 // The outcome of one ServerCompatRequest.

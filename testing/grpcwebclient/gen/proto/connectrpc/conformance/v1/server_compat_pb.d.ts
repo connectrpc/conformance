@@ -40,6 +40,11 @@ export class ServerCompatRequest extends jspb.Message {
   hasServerCreds(): boolean;
   clearServerCreds(): ServerCompatRequest;
 
+  getWebsocketAllowedHeadersList(): Array<string>;
+  setWebsocketAllowedHeadersList(value: Array<string>): ServerCompatRequest;
+  clearWebsocketAllowedHeadersList(): ServerCompatRequest;
+  addWebsocketAllowedHeaders(value: string, index?: number): ServerCompatRequest;
+
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): ServerCompatRequest.AsObject;
   static toObject(includeInstance: boolean, msg: ServerCompatRequest): ServerCompatRequest.AsObject;
@@ -56,6 +61,7 @@ export namespace ServerCompatRequest {
     clientTlsCert: Uint8Array | string,
     messageReceiveLimit: number,
     serverCreds?: connectrpc_conformance_v1_config_pb.TLSCreds.AsObject,
+    websocketAllowedHeadersList: Array<string>,
   }
 }
 
