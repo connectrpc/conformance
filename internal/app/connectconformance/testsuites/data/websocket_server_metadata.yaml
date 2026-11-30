@@ -3,6 +3,12 @@
 #
 # §5: a server reports a protocol error in an S message with the code
 # internal, and then closes with 1002.
+#
+# §7.3: a server accepts a key in a client's M only if the key is on its
+# allow list. The test runner sends the server under test a list with the
+# keys that these test cases send, except the reserved names of §7.3.2.
+# Where a test case relies on another name that is not on the list, its
+# comment says so.
 name: WebSocket Server Metadata
 mode: TEST_MODE_SERVER
 relevantProtocols:
@@ -392,7 +398,25 @@ testCases:
         - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
       rawWebsocketRequest:
         messages:
-          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: '[["X-Mixed-Case", "value"]]' } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: '[["X-Test", "value"]]' } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: '{}' } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1002
+      error:
+        code: CODE_INTERNAL
+
+  # §7.3: a key that is not on the allow list is a protocol error, also after
+  # a key that is on it. x-unlisted is not on it.
+  - request:
+      testName: metadata/not-on-allow-list
+      streamType: STREAM_TYPE_UNARY
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
+      rawWebsocketRequest:
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: '[["x-test", "value"], ["x-unlisted", "value"]]' } }
           - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: '{}' } }
           - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
     expectedResponse:
@@ -402,7 +426,8 @@ testCases:
         code: CODE_INTERNAL
 
   # §7.1: handshake headers, other than Connection, Upgrade, Sec-WebSocket-*,
-  # and Connect-*, are made available as request metadata.
+  # and Connect-*, are made available as request metadata. §7.3: the allow
+  # list does not apply to them. x-from-handshake is not on it.
   - request:
       testName: metadata/handshake-header
       streamType: STREAM_TYPE_UNARY
@@ -427,30 +452,34 @@ testCases:
             requests:
               - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
 
-  # §7.3: a key in M that matches a header of the handshake is a protocol
-  # error, rather than a replacement for the handshake's value. Header names
-  # are case-insensitive, and net/http sends this one as X-Test.
+  # §7.3: a key in M replaces every value the handshake carried for that key.
+  # Header names are case-insensitive, and net/http sends this one as X-Test.
   - request:
-      testName: metadata/conflicts-with-handshake
+      testName: metadata/replaces-handshake
       streamType: STREAM_TYPE_UNARY
       requestMessages:
         - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
       rawWebsocketRequest:
         headers:
           - name: x-test
-            value: [ "from-handshake" ]
+            value: [ "from-handshake-1", "from-handshake-2" ]
         messages:
           - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: '[["x-test", "from-metadata"]]' } }
           - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: '{}' } }
           - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
     expectedResponse:
       httpStatusCode: 101
-      websocketCloseCode: 1002
-      error:
-        code: CODE_INTERNAL
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requestHeaders:
+              - name: x-test
+                value: [ "from-metadata" ]
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
 
-  # §7.1, §7.3: keys that do not collide combine, so the effective headers hold
-  # both the handshake's header and the one from M.
+  # §7.1, §7.3: the server adds the keys of M to the handshake's headers, so
+  # the effective headers hold both the handshake's header and the one from M.
   - request:
       testName: metadata/combined-with-handshake
       streamType: STREAM_TYPE_UNARY
@@ -474,6 +503,33 @@ testCases:
                 value: [ "handshake" ]
               - name: x-from-metadata
                 value: [ "metadata" ]
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
+
+  # §7.3.2: forwarded, x-forwarded-host, and x-real-ip are not reserved. They
+  # are on the allow list, so the server accepts them in M.
+  - request:
+      testName: metadata/proxy-headers
+      streamType: STREAM_TYPE_UNARY
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
+      rawWebsocketRequest:
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: '[["forwarded", "for=192.0.2.1"], ["x-forwarded-host", "example.com"], ["x-real-ip", "192.0.2.1"]]' } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: '{}' } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requestHeaders:
+              - name: forwarded
+                value: [ "for=192.0.2.1" ]
+              - name: x-forwarded-host
+                value: [ "example.com" ]
+              - name: x-real-ip
+                value: [ "192.0.2.1" ]
             requests:
               - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
 

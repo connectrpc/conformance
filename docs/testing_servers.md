@@ -52,6 +52,8 @@ Fields in the request are:
    Note that this will only be present if `use_tls` is `true`.
 * `message_receive_limit` which specifies the maximum size in bytes for a message. If this value is non-zero, servers should reject
    any message from a client that is larger than the size indicated.
+* `websocket_allowed_headers` which specifies the lower-case header names on the allow list for a client's Leading-Metadata
+   message.
 
 Using the values in the request, you can then start your server implementation. Once started, your implementation should 
 build a [`ServerCompatResponse`][servercompatresponse] message. This will provide the conformance runner with details about your running server.

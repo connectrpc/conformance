@@ -136,7 +136,8 @@ func runTestCasesForServer(
 		ClientTlsCert: clientCreds.GetCert(),
 		// We always set this. If server-under-test does not support it, we just
 		// won't run the test cases that verify that it's enforced.
-		MessageReceiveLimit: serverReceiveLimit,
+		MessageReceiveLimit:     serverReceiveLimit,
+		WebsocketAllowedHeaders: webSocketAllowedHeaders(meta.protocol),
 	})
 	if err != nil {
 		results.failedToStart(testCases, fmt.Errorf("error writing server request: %w", err))
@@ -263,6 +264,35 @@ func runTestCasesForServer(
 
 	// If there are any tests without outcomes, mark them now.
 	results.failRemaining(testCases, &failedToGetResultError{errNoOutcome})
+}
+
+// webSocketAllowedHeaders returns the allow list that the runner sends to a
+// Connect-over-WebSocket server. A request header that a test case sends over
+// WebSocket needs an entry here.
+func webSocketAllowedHeaders(protocol conformancev1.Protocol) []string {
+	if protocol != conformancev1.Protocol_PROTOCOL_CONNECT_WEBSOCKET {
+		return nil
+	}
+	return []string{
+		"x-test-case-name",
+		"x-conformance-test",
+		// Keys in websocket_server_metadata.yaml.
+		"x-test",
+		"x-test-bin",
+		"x-empty",
+		"x-from-metadata",
+		"forwarded",
+		"x-forwarded-host",
+		"x-real-ip",
+		// Headers that the runner sends to the reference server.
+		"x-expect-http-version",
+		"x-expect-http-method",
+		"x-expect-protocol",
+		"x-expect-codec",
+		"x-expect-compression",
+		"x-expect-tls",
+		"x-expect-client-cert",
+	}
 }
 
 type couldNotRunError struct {
