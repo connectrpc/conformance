@@ -6,3 +6,7 @@
 **/unary/no-request
 **/server-stream/multiple-requests
 **/server-stream/no-request
+
+# The server does not compress a response to match grpc-accept-encoding, so it
+# responds uncompressed even when the client accepts gzip.
+gRPC Multiple Accept-Encoding Headers/**

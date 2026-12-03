@@ -1,0 +1,92 @@
+# A client may send the grpc-accept-encoding header as several lines. Per
+# RFC 9110 section 5.3 that is the same as one comma-separated line, in order.
+# The first line names an encoding no server supports, so a server that reads
+# only the first line responds uncompressed and these tests fail.
+name: gRPC Multiple Accept-Encoding Headers
+mode: TEST_MODE_SERVER
+relevantProtocols:
+  - PROTOCOL_GRPC
+relevantCompressions:
+  - COMPRESSION_GZIP
+relevantCodecs:
+  - CODEC_PROTO
+testCases:
+  - request:
+      testName: unary
+      streamType: STREAM_TYPE_UNARY
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
+          responseDefinition:
+            responseData: "dGVzdCByZXNwb25zZQ=="
+      rawRequest:
+        verb: POST
+        uri: /connectrpc.conformance.v1.ConformanceService/Unary
+        headers:
+          - name: content-type
+            value: [ "application/grpc+proto" ]
+          - name: te
+            value: [ "trailers" ]
+          - name: grpc-accept-encoding
+            value: [ "foo" ]
+          - name: grpc-accept-encoding
+            value: [ "gzip" ]
+        stream:
+          items:
+            - flags: 0
+              payload:
+                binary_message:
+                  "@type": "type.googleapis.com/connectrpc.conformance.v1.UnaryRequest"
+                  responseDefinition:
+                    responseData: "dGVzdCByZXNwb25zZQ=="
+    expectedResponse:
+      responseHeaders:
+        - name: grpc-encoding
+          value: [ "gzip" ]
+      payloads:
+        - data: "dGVzdCByZXNwb25zZQ=="
+          requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
+                responseDefinition:
+                  responseData: "dGVzdCByZXNwb25zZQ=="
+  - request:
+      testName: server-stream
+      streamType: STREAM_TYPE_SERVER_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ServerStreamRequest
+          responseDefinition:
+            responseData:
+              - "dGVzdCByZXNwb25zZQ=="
+      rawRequest:
+        verb: POST
+        uri: /connectrpc.conformance.v1.ConformanceService/ServerStream
+        headers:
+          - name: content-type
+            value: [ "application/grpc+proto" ]
+          - name: te
+            value: [ "trailers" ]
+          - name: grpc-accept-encoding
+            value: [ "foo" ]
+          - name: grpc-accept-encoding
+            value: [ "gzip" ]
+        stream:
+          items:
+            - flags: 0
+              payload:
+                binary_message:
+                  "@type": "type.googleapis.com/connectrpc.conformance.v1.ServerStreamRequest"
+                  responseDefinition:
+                    responseData:
+                      - "dGVzdCByZXNwb25zZQ=="
+    expectedResponse:
+      responseHeaders:
+        - name: grpc-encoding
+          value: [ "gzip" ]
+      payloads:
+        - data: "dGVzdCByZXNwb25zZQ=="
+          requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ServerStreamRequest
+                responseDefinition:
+                  responseData:
+                    - "dGVzdCByZXNwb25zZQ=="
