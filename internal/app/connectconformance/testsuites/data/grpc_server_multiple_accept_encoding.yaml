@@ -1,8 +1,7 @@
-# A client may send the grpc-accept-encoding header as several lines. Per
-# RFC 9110 section 5.3 that is the same as one comma-separated line, in order.
-# The first line names an encoding no server supports, so a server that reads
-# only the first line responds uncompressed and these tests fail.
-name: gRPC Multiple Accept-Encoding Headers
+# Servers must read every grpc-accept-encoding header line as one
+# comma-separated list. A server that reads only the first line fails on its
+# unsupported value.
+name: gRPC Multiple Accept-Encoding Requests
 mode: TEST_MODE_SERVER
 relevantProtocols:
   - PROTOCOL_GRPC
@@ -12,7 +11,7 @@ relevantCodecs:
   - CODEC_PROTO
 testCases:
   - request:
-      testName: unary
+      testName: unary/multiple-lines
       streamType: STREAM_TYPE_UNARY
       requestMessages:
         - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
@@ -50,7 +49,7 @@ testCases:
                 responseDefinition:
                   responseData: "dGVzdCByZXNwb25zZQ=="
   - request:
-      testName: server-stream
+      testName: server-stream/multiple-lines
       streamType: STREAM_TYPE_SERVER_STREAM
       requestMessages:
         - "@type": type.googleapis.com/connectrpc.conformance.v1.ServerStreamRequest

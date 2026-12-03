@@ -16,8 +16,7 @@ Connect GET Timeout Format Requests/**/zero
 # connect-go treats an empty timeout header as if it were absent.
 Connect Timeout Format Requests/**/empty
 Connect GET Timeout Format Requests/**/empty
-# connect-go reads only the first accept-encoding header line, so a second
-# line listing gzip is ignored and the response is not compressed.
-Connect Multiple Accept-Encoding Headers/**
-gRPC Multiple Accept-Encoding Headers/**
-gRPC-Web Multiple Accept-Encoding Headers/**
+# connect-go reads only the first accept-encoding header line.
+Connect Multiple Accept-Encoding Requests/**
+gRPC Multiple Accept-Encoding Requests/**
+gRPC-Web Multiple Accept-Encoding Requests/**
