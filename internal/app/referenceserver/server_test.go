@@ -30,15 +30,18 @@ import (
 // Browser clients under test connect from the test page's origin, so only the
 // reference server accepts a cross-origin handshake. A server under test
 // keeps connect-go's origin check, which the handshake suite exercises.
+// Without use_websocket, neither accepts a handshake.
 func TestCrossOriginWebSocketHandshake(t *testing.T) {
 	t.Parallel()
 	testCases := []struct {
 		name           string
 		referenceMode  bool
+		useWebSocket   bool
 		expectedStatus int
 	}{
-		{name: "reference-mode", referenceMode: true, expectedStatus: http.StatusSwitchingProtocols},
-		{name: "server-under-test", referenceMode: false, expectedStatus: http.StatusForbidden},
+		{name: "reference-mode", referenceMode: true, useWebSocket: true, expectedStatus: http.StatusSwitchingProtocols},
+		{name: "server-under-test", referenceMode: false, useWebSocket: true, expectedStatus: http.StatusForbidden},
+		{name: "websocket-off", referenceMode: true, useWebSocket: false, expectedStatus: http.StatusBadRequest},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -47,7 +50,7 @@ func TestCrossOriginWebSocketHandshake(t *testing.T) {
 				t.Context(),
 				&conformancev1.ServerCompatRequest{
 					HttpVersion:  conformancev1.HTTPVersion_HTTP_VERSION_1,
-					UseWebsocket: true,
+					UseWebsocket: testCase.useWebSocket,
 				},
 				"127.0.0.1:0", "", "",
 				testCase.referenceMode,
