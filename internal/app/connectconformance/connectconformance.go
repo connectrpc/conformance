@@ -236,6 +236,7 @@ func run( //nolint:gocyclo
 				httpVersion:       testCase.Request.HttpVersion,
 				useTLS:            len(testCase.Request.ServerTlsCert) > 0,
 				useTLSClientCerts: testCase.Request.ClientTlsCreds != nil,
+				useWebSocket:      testCase.Request.UseWebsocket,
 			},
 			isGrpcClient: strings.Contains(testCase.Request.TestName, grpcImplMarker) ||
 				strings.Contains(testCase.Request.TestName, grpcClientImplMarker),
@@ -479,6 +480,9 @@ func serverInstancesSlice(testCaseLib *testCaseLibrary, sorted bool) []serverIns
 		if svrInstances[i].protocol != svrInstances[j].protocol {
 			return svrInstances[i].protocol < svrInstances[j].protocol
 		}
+		if svrInstances[i].useWebSocket != svrInstances[j].useWebSocket {
+			return !svrInstances[i].useWebSocket
+		}
 		if svrInstances[i].useTLS != svrInstances[j].useTLS {
 			return !svrInstances[i].useTLS
 		}
@@ -497,8 +501,12 @@ func logTestCaseInfo(with string, svrInstance serverInstance, svrIndex, numCases
 	default:
 		tlsMode = "true"
 	}
-	logPrinter.Printf("Running %d tests with %s for server config #%d {%s, %s, TLS:%s}...",
-		numCases, with, svrIndex, svrInstance.httpVersion, svrInstance.protocol, tlsMode)
+	var webSocket string
+	if svrInstance.useWebSocket {
+		webSocket = ", WebSocket:true"
+	}
+	logPrinter.Printf("Running %d tests with %s for server config #%d {%s, %s%s, TLS:%s}...",
+		numCases, with, svrIndex, svrInstance.httpVersion, svrInstance.protocol, webSocket, tlsMode)
 }
 
 func tryMatchPatterns(what string, kind string, patterns *testTrie, testCases []*conformancev1.TestCase) (int, error) {

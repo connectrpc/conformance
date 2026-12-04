@@ -226,6 +226,7 @@ service: (f = jspb.Message.getField(msg, 11)) == null ? undefined : f,
 method: (f = jspb.Message.getField(msg, 12)) == null ? undefined : f,
 streamType: jspb.Message.getFieldWithDefault(msg, 13, 0),
 useGetHttpMethod: jspb.Message.getBooleanFieldWithDefault(msg, 14, false),
+useWebsocket: jspb.Message.getBooleanFieldWithDefault(msg, 22, false),
 requestHeadersList: jspb.Message.toObjectList(msg.getRequestHeadersList(),
     connectrpc_conformance_v1_service_pb.Header.toObject, includeInstance),
 requestMessagesList: jspb.Message.toObjectList(msg.getRequestMessagesList(),
@@ -233,7 +234,8 @@ requestMessagesList: jspb.Message.toObjectList(msg.getRequestMessagesList(),
 timeoutMs: (f = jspb.Message.getField(msg, 17)) == null ? undefined : f,
 requestDelayMs: jspb.Message.getFieldWithDefault(msg, 18, 0),
 cancel: (f = msg.getCancel()) && proto.connectrpc.conformance.v1.ClientCompatRequest.Cancel.toObject(includeInstance, f),
-rawRequest: (f = msg.getRawRequest()) && connectrpc_conformance_v1_service_pb.RawHTTPRequest.toObject(includeInstance, f)
+rawRequest: (f = msg.getRawRequest()) && connectrpc_conformance_v1_service_pb.RawHTTPRequest.toObject(includeInstance, f),
+rawWebsocketRequest: (f = msg.getRawWebsocketRequest()) && connectrpc_conformance_v1_service_pb.RawWebSocketRequest.toObject(includeInstance, f)
   };
 
   if (includeInstance) {
@@ -327,6 +329,10 @@ proto.connectrpc.conformance.v1.ClientCompatRequest.deserializeBinaryFromReader 
       var value = /** @type {boolean} */ (reader.readBool());
       msg.setUseGetHttpMethod(value);
       break;
+    case 22:
+      var value = /** @type {boolean} */ (reader.readBool());
+      msg.setUseWebsocket(value);
+      break;
     case 15:
       var value = new connectrpc_conformance_v1_service_pb.Header;
       reader.readMessage(value,connectrpc_conformance_v1_service_pb.Header.deserializeBinaryFromReader);
@@ -354,6 +360,11 @@ proto.connectrpc.conformance.v1.ClientCompatRequest.deserializeBinaryFromReader 
       var value = new connectrpc_conformance_v1_service_pb.RawHTTPRequest;
       reader.readMessage(value,connectrpc_conformance_v1_service_pb.RawHTTPRequest.deserializeBinaryFromReader);
       msg.setRawRequest(value);
+      break;
+    case 21:
+      var value = new connectrpc_conformance_v1_service_pb.RawWebSocketRequest;
+      reader.readMessage(value,connectrpc_conformance_v1_service_pb.RawWebSocketRequest.deserializeBinaryFromReader);
+      msg.setRawWebsocketRequest(value);
       break;
     default:
       reader.skipField();
@@ -483,6 +494,13 @@ proto.connectrpc.conformance.v1.ClientCompatRequest.serializeBinaryToWriter = fu
       f
     );
   }
+  f = message.getUseWebsocket();
+  if (f) {
+    writer.writeBool(
+      22,
+      f
+    );
+  }
   f = message.getRequestHeadersList();
   if (f.length > 0) {
     writer.writeRepeatedMessage(
@@ -527,6 +545,14 @@ proto.connectrpc.conformance.v1.ClientCompatRequest.serializeBinaryToWriter = fu
       20,
       f,
       connectrpc_conformance_v1_service_pb.RawHTTPRequest.serializeBinaryToWriter
+    );
+  }
+  f = message.getRawWebsocketRequest();
+  if (f != null) {
+    writer.writeMessage(
+      21,
+      f,
+      connectrpc_conformance_v1_service_pb.RawWebSocketRequest.serializeBinaryToWriter
     );
   }
 };
@@ -1138,6 +1164,24 @@ proto.connectrpc.conformance.v1.ClientCompatRequest.prototype.setUseGetHttpMetho
 
 
 /**
+ * optional bool use_websocket = 22;
+ * @return {boolean}
+ */
+proto.connectrpc.conformance.v1.ClientCompatRequest.prototype.getUseWebsocket = function() {
+  return /** @type {boolean} */ (jspb.Message.getBooleanFieldWithDefault(this, 22, false));
+};
+
+
+/**
+ * @param {boolean} value
+ * @return {!proto.connectrpc.conformance.v1.ClientCompatRequest} returns this
+ */
+proto.connectrpc.conformance.v1.ClientCompatRequest.prototype.setUseWebsocket = function(value) {
+  return jspb.Message.setProto3BooleanField(this, 22, value);
+};
+
+
+/**
  * repeated Header request_headers = 15;
  * @return {!Array<!proto.connectrpc.conformance.v1.Header>}
  */
@@ -1338,6 +1382,43 @@ proto.connectrpc.conformance.v1.ClientCompatRequest.prototype.clearRawRequest = 
  */
 proto.connectrpc.conformance.v1.ClientCompatRequest.prototype.hasRawRequest = function() {
   return jspb.Message.getField(this, 20) != null;
+};
+
+
+/**
+ * optional RawWebSocketRequest raw_websocket_request = 21;
+ * @return {?proto.connectrpc.conformance.v1.RawWebSocketRequest}
+ */
+proto.connectrpc.conformance.v1.ClientCompatRequest.prototype.getRawWebsocketRequest = function() {
+  return /** @type{?proto.connectrpc.conformance.v1.RawWebSocketRequest} */ (
+    jspb.Message.getWrapperField(this, connectrpc_conformance_v1_service_pb.RawWebSocketRequest, 21));
+};
+
+
+/**
+ * @param {?proto.connectrpc.conformance.v1.RawWebSocketRequest|undefined} value
+ * @return {!proto.connectrpc.conformance.v1.ClientCompatRequest} returns this
+*/
+proto.connectrpc.conformance.v1.ClientCompatRequest.prototype.setRawWebsocketRequest = function(value) {
+  return jspb.Message.setWrapperField(this, 21, value);
+};
+
+
+/**
+ * Clears the message field making it undefined.
+ * @return {!proto.connectrpc.conformance.v1.ClientCompatRequest} returns this
+ */
+proto.connectrpc.conformance.v1.ClientCompatRequest.prototype.clearRawWebsocketRequest = function() {
+  return this.setRawWebsocketRequest(undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.connectrpc.conformance.v1.ClientCompatRequest.prototype.hasRawWebsocketRequest = function() {
+  return jspb.Message.getField(this, 21) != null;
 };
 
 
@@ -1647,7 +1728,8 @@ responseTrailersList: jspb.Message.toObjectList(msg.getResponseTrailersList(),
     connectrpc_conformance_v1_service_pb.Header.toObject, includeInstance),
 numUnsentRequests: jspb.Message.getFieldWithDefault(msg, 5, 0),
 httpStatusCode: (f = jspb.Message.getField(msg, 6)) == null ? undefined : f,
-feedbackList: (f = jspb.Message.getRepeatedField(msg, 7)) == null ? undefined : f
+feedbackList: (f = jspb.Message.getRepeatedField(msg, 7)) == null ? undefined : f,
+websocketCloseCode: (f = jspb.Message.getField(msg, 8)) == null ? undefined : f
   };
 
   if (includeInstance) {
@@ -1715,6 +1797,10 @@ proto.connectrpc.conformance.v1.ClientResponseResult.deserializeBinaryFromReader
     case 7:
       var value = /** @type {string} */ (reader.readStringRequireUtf8());
       msg.addFeedback(value);
+      break;
+    case 8:
+      var value = /** @type {number} */ (reader.readInt32());
+      msg.setWebsocketCloseCode(value);
       break;
     default:
       reader.skipField();
@@ -1795,6 +1881,13 @@ proto.connectrpc.conformance.v1.ClientResponseResult.serializeBinaryToWriter = f
   if (f.length > 0) {
     writer.writeRepeatedString(
       7,
+      f
+    );
+  }
+  f = /** @type {number} */ (jspb.Message.getField(message, 8));
+  if (f != null) {
+    writer.writeInt32(
+      8,
       f
     );
   }
@@ -2040,6 +2133,42 @@ proto.connectrpc.conformance.v1.ClientResponseResult.prototype.addFeedback = fun
  */
 proto.connectrpc.conformance.v1.ClientResponseResult.prototype.clearFeedbackList = function() {
   return this.setFeedbackList([]);
+};
+
+
+/**
+ * optional int32 websocket_close_code = 8;
+ * @return {number}
+ */
+proto.connectrpc.conformance.v1.ClientResponseResult.prototype.getWebsocketCloseCode = function() {
+  return /** @type {number} */ (jspb.Message.getFieldWithDefault(this, 8, 0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.connectrpc.conformance.v1.ClientResponseResult} returns this
+ */
+proto.connectrpc.conformance.v1.ClientResponseResult.prototype.setWebsocketCloseCode = function(value) {
+  return jspb.Message.setField(this, 8, value);
+};
+
+
+/**
+ * Clears the field making it undefined.
+ * @return {!proto.connectrpc.conformance.v1.ClientResponseResult} returns this
+ */
+proto.connectrpc.conformance.v1.ClientResponseResult.prototype.clearWebsocketCloseCode = function() {
+  return jspb.Message.setField(this, 8, undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.connectrpc.conformance.v1.ClientResponseResult.prototype.hasWebsocketCloseCode = function() {
+  return jspb.Message.getField(this, 8) != null;
 };
 
 

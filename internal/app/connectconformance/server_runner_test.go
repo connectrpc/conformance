@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"connectrpc.com/conformance/internal"
+	"connectrpc.com/conformance/internal/app/connectconformance/testsuites"
 	conformancev1 "connectrpc.com/conformance/internal/gen/proto/go/connectrpc/conformance/v1"
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
@@ -130,6 +131,7 @@ func TestRunTestCasesForServer(t *testing.T) {
 	testCases := []struct {
 		name              string
 		isReferenceServer bool
+		websocket         bool
 		svrFailsToStart   bool
 		svrNoResponse     bool // server sends no response, then stops some time after abort
 		svrErrorReader    io.Reader
@@ -157,6 +159,16 @@ func TestRunTestCasesForServer(t *testing.T) {
 			}, "\n")),
 			expectResults: map[string]bool{
 				"TestSuite1/testcase1": false, // error due to sideband info
+				"TestSuite1/testcase2": true,
+				"TestSuite2/testcase1": false,
+				"TestSuite2/testcase2": true,
+			},
+		},
+		{
+			name:      "websocket",
+			websocket: true,
+			expectResults: map[string]bool{
+				"TestSuite1/testcase1": true,
 				"TestSuite1/testcase2": true,
 				"TestSuite2/testcase1": false,
 				"TestSuite2/testcase2": true,
@@ -208,6 +220,21 @@ func TestRunTestCasesForServer(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 			results := newResults(conformancev1.TestSuite_TEST_MODE_UNSPECIFIED, len(requests), &testTrie{}, &testTrie{}, nil)
+
+			svrInstance, expectedSvrReqData := svrInstance, expectedSvrReqData
+			if testCase.websocket {
+				svrInstance.useWebSocket = true
+				var buf bytes.Buffer
+				err := internal.WriteDelimitedMessage(&buf, &conformancev1.ServerCompatRequest{
+					Protocol:                svrInstance.protocol,
+					HttpVersion:             svrInstance.httpVersion,
+					MessageReceiveLimit:     200 * 1024,
+					UseWebsocket:            true,
+					WebsocketAllowedHeaders: webSocketAllowedHeaders(true),
+				})
+				require.NoError(t, err)
+				expectedSvrReqData = buf.Bytes()
+			}
 
 			var procAddr atomic.Pointer[process] // populated when server process created
 			var actualSvrRequest bytes.Buffer
@@ -320,6 +347,28 @@ func TestRunTestCasesForServer(t *testing.T) {
 			}()
 			assert.Empty(t, cmp.Diff(testCase.expectResults, actualResults))
 		})
+	}
+}
+
+func TestWebSocketAllowedHeaders(t *testing.T) {
+	t.Parallel()
+	assert.Empty(t, webSocketAllowedHeaders(false))
+	allowedHeaders := webSocketAllowedHeaders(true)
+
+	// Every request header that a test case sends over WebSocket must be listed.
+	testSuiteData, err := testsuites.LoadTestSuites()
+	require.NoError(t, err)
+	allSuites, err := parseTestSuites(testSuiteData)
+	require.NoError(t, err)
+	for _, suite := range allSuites {
+		if len(suite.RelevantProtocols) > 0 && !suite.ReliesOnWebsocket {
+			continue
+		}
+		for _, testCase := range suite.TestCases {
+			for _, header := range testCase.Request.RequestHeaders {
+				assert.Contains(t, allowedHeaders, strings.ToLower(header.Name), testCase.Request.TestName)
+			}
+		}
 	}
 }
 
