@@ -46,8 +46,8 @@ func TestCrossOriginWebSocketHandshake(t *testing.T) {
 			server, _, err := createServer(
 				t.Context(),
 				&conformancev1.ServerCompatRequest{
-					HttpVersion:             conformancev1.HTTPVersion_HTTP_VERSION_1,
-					WebsocketAllowedHeaders: []string{"x-test-case-name"},
+					HttpVersion:  conformancev1.HTTPVersion_HTTP_VERSION_1,
+					UseWebsocket: true,
 				},
 				"127.0.0.1:0", "", "",
 				testCase.referenceMode,

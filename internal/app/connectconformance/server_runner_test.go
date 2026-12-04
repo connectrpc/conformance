@@ -229,6 +229,7 @@ func TestRunTestCasesForServer(t *testing.T) {
 					Protocol:                svrInstance.protocol,
 					HttpVersion:             svrInstance.httpVersion,
 					MessageReceiveLimit:     200 * 1024,
+					UseWebsocket:            true,
 					WebsocketAllowedHeaders: webSocketAllowedHeaders(true),
 				})
 				require.NoError(t, err)

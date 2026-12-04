@@ -81,12 +81,18 @@ message ServerCompatRequest {
   // back the corresponding certificate in the ServerCompatResponse.
   TLSCreds server_creds = 7;
 
-  // If non-empty, the server must accept WebSocket streaming for the
-  // Connect protocol, and must configure its allow list for a client's
-  // Leading-Metadata message with exactly these lower-case header names.
+  // If true, the server must accept WebSocket streaming for the Connect
+  // protocol, with the allow list in websocket_allowed_headers. If false,
+  // the server must not accept WebSocket streaming.
   //
-  // This will always be empty unless protocol is PROTOCOL_CONNECT and
+  // This will always be false unless protocol is PROTOCOL_CONNECT and
   // http_version is HTTP_VERSION_1.
+  bool use_websocket = 9;
+  // The server must configure its allow list for a client's
+  // Leading-Metadata message with exactly these lower-case header names.
+  // The list may be empty.
+  //
+  // This will always be empty if use_websocket is false.
   repeated string websocket_allowed_headers = 8;
 }
 

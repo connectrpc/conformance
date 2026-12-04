@@ -194,7 +194,7 @@ func createServer(ctx context.Context, req *conformancev1.ServerCompatRequest, l
 		// Zero means no limit, which the conformance suite expects when none is set.
 		connecthttp.WithReadMaxBytes(int(req.MessageReceiveLimit)),
 	}
-	if len(req.WebsocketAllowedHeaders) > 0 {
+	if req.UseWebsocket {
 		opts = append(opts,
 			connecthttp.WithWebSocket(),
 			connecthttp.WithWebSocketAllowedHeaders(req.WebsocketAllowedHeaders...),

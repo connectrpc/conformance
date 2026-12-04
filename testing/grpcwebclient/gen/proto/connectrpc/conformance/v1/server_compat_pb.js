@@ -120,6 +120,7 @@ useTls: jspb.Message.getBooleanFieldWithDefault(msg, 4, false),
 clientTlsCert: msg.getClientTlsCert_asB64(),
 messageReceiveLimit: jspb.Message.getFieldWithDefault(msg, 6, 0),
 serverCreds: (f = msg.getServerCreds()) && connectrpc_conformance_v1_config_pb.TLSCreds.toObject(includeInstance, f),
+useWebsocket: jspb.Message.getBooleanFieldWithDefault(msg, 9, false),
 websocketAllowedHeadersList: (f = jspb.Message.getRepeatedField(msg, 8)) == null ? undefined : f
   };
 
@@ -181,6 +182,10 @@ proto.connectrpc.conformance.v1.ServerCompatRequest.deserializeBinaryFromReader 
       var value = new connectrpc_conformance_v1_config_pb.TLSCreds;
       reader.readMessage(value,connectrpc_conformance_v1_config_pb.TLSCreds.deserializeBinaryFromReader);
       msg.setServerCreds(value);
+      break;
+    case 9:
+      var value = /** @type {boolean} */ (reader.readBool());
+      msg.setUseWebsocket(value);
       break;
     case 8:
       var value = /** @type {string} */ (reader.readStringRequireUtf8());
@@ -256,6 +261,13 @@ proto.connectrpc.conformance.v1.ServerCompatRequest.serializeBinaryToWriter = fu
       7,
       f,
       connectrpc_conformance_v1_config_pb.TLSCreds.serializeBinaryToWriter
+    );
+  }
+  f = message.getUseWebsocket();
+  if (f) {
+    writer.writeBool(
+      9,
+      f
     );
   }
   f = message.getWebsocketAllowedHeadersList();
@@ -416,6 +428,24 @@ proto.connectrpc.conformance.v1.ServerCompatRequest.prototype.clearServerCreds =
  */
 proto.connectrpc.conformance.v1.ServerCompatRequest.prototype.hasServerCreds = function() {
   return jspb.Message.getField(this, 7) != null;
+};
+
+
+/**
+ * optional bool use_websocket = 9;
+ * @return {boolean}
+ */
+proto.connectrpc.conformance.v1.ServerCompatRequest.prototype.getUseWebsocket = function() {
+  return /** @type {boolean} */ (jspb.Message.getBooleanFieldWithDefault(this, 9, false));
+};
+
+
+/**
+ * @param {boolean} value
+ * @return {!proto.connectrpc.conformance.v1.ServerCompatRequest} returns this
+ */
+proto.connectrpc.conformance.v1.ServerCompatRequest.prototype.setUseWebsocket = function(value) {
+  return jspb.Message.setProto3BooleanField(this, 9, value);
 };
 
 

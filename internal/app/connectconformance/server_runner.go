@@ -137,6 +137,7 @@ func runTestCasesForServer(
 		// We always set this. If server-under-test does not support it, we just
 		// won't run the test cases that verify that it's enforced.
 		MessageReceiveLimit:     serverReceiveLimit,
+		UseWebsocket:            meta.useWebSocket,
 		WebsocketAllowedHeaders: webSocketAllowedHeaders(meta.useWebSocket),
 	})
 	if err != nil {
