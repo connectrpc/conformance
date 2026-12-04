@@ -80,6 +80,14 @@ message ServerCompatRequest {
   // If it chooses to use a different certificate and key, it must send
   // back the corresponding certificate in the ServerCompatResponse.
   TLSCreds server_creds = 7;
+
+  // If non-empty, the server must accept WebSocket streaming for the
+  // Connect protocol, and must configure its allow list for a client's
+  // Leading-Metadata message with exactly these lower-case header names.
+  //
+  // This will always be empty unless protocol is PROTOCOL_CONNECT and
+  // http_version is HTTP_VERSION_1.
+  repeated string websocket_allowed_headers = 8;
 }
 
 // The outcome of one ServerCompatRequest.
