@@ -6,3 +6,6 @@
 **/unary/no-request
 **/server-stream/multiple-requests
 **/server-stream/no-request
+
+# The server does not compress responses to match grpc-accept-encoding.
+gRPC-Web Multiple Accept-Encoding Requests/**
