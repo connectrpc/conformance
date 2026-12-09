@@ -233,7 +233,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: connectrpc/connect-go
-          ref: ed/websocket2
+          ref: ${{ needs.prepare.outputs.implementation-ref }}
           path: .tmp/connect-go
       - uses: actions/setup-go@v7
         with:
