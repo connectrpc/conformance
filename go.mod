@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	buf.build/go/protoyaml v0.7.0
-	connectrpc.com/connect/v2 v2.0.3-0.20261202232901-847fa8772367
+	connectrpc.com/connect/v2 v2.1.1-0.20261208193423-e0e358b1fd31
 	github.com/andybalholm/brotli v1.2.7
 	github.com/golang/snappy v1.0.0
 	github.com/google/go-cmp v0.7.0
