@@ -137,8 +137,10 @@ func (c *clientProcessRunner) sendRequest(req *conformancev1.ClientCompatRequest
 }
 
 func (c *clientProcessRunner) closeSend() {
-	c.sendMu.Lock()
+	// Close before locking, to unblock a sendRequest that holds sendMu while
+	// writing to a client that has stopped reading.
 	_ = c.proc.stdin.Close()
+	c.sendMu.Lock()
 	c.closedSend = true
 	c.sendMu.Unlock()
 }

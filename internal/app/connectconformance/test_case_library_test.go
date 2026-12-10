@@ -157,6 +157,16 @@ func TestNewTestCaseLibrary(t *testing.T) {
                             service: connectrpc.conformance.v1.ConformanceService
                             method: Unary
                             streamType: STREAM_TYPE_UNARY`,
+		"websocket.yaml": `
+                    name: WebSocket
+                    relevantProtocols: [PROTOCOL_CONNECT]
+                    reliesOnWebsocket: true
+                    testCases:
+                      - request:
+                            testName: websocket-client-stream
+                            service: connectrpc.conformance.v1.ConformanceService
+                            method: ClientStream
+                            streamType: STREAM_TYPE_CLIENT_STREAM`,
 	}
 	testSuiteData := make(map[string][]byte, len(testData))
 	for k, v := range testData {
@@ -241,6 +251,14 @@ func TestNewTestCaseLibrary(t *testing.T) {
 					Compression: conformancev1.Compression_COMPRESSION_IDENTITY,
 					StreamType:  conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM,
 				},
+				{
+					Version:      conformancev1.HTTPVersion_HTTP_VERSION_1,
+					Protocol:     conformancev1.Protocol_PROTOCOL_CONNECT,
+					Codec:        conformancev1.Codec_CODEC_PROTO,
+					Compression:  conformancev1.Compression_COMPRESSION_IDENTITY,
+					StreamType:   conformancev1.StreamType_STREAM_TYPE_CLIENT_STREAM,
+					UseWebSocket: true,
+				},
 			},
 			mode: conformancev1.TestSuite_TEST_MODE_CLIENT,
 			cases: map[serverInstance][]string{
@@ -250,8 +268,10 @@ func TestNewTestCaseLibrary(t *testing.T) {
 					useTLS:      false,
 				}: {
 					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-unary",
+					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-client-stream",
 					"Connect GET/HTTPVersion:1/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/connect-get-unary",
 					"Connect Version Required (client)/HTTPVersion:1/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/unary-without-connect-version-header",
+					"WebSocket/HTTPVersion:1/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/websocket-client-stream",
 				},
 				{
 					protocol:    conformancev1.Protocol_PROTOCOL_CONNECT,
@@ -347,6 +367,14 @@ func TestNewTestCaseLibrary(t *testing.T) {
 					Compression: conformancev1.Compression_COMPRESSION_IDENTITY,
 					StreamType:  conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM,
 				},
+				{
+					Version:      conformancev1.HTTPVersion_HTTP_VERSION_1,
+					Protocol:     conformancev1.Protocol_PROTOCOL_CONNECT,
+					Codec:        conformancev1.Codec_CODEC_PROTO,
+					Compression:  conformancev1.Compression_COMPRESSION_IDENTITY,
+					StreamType:   conformancev1.StreamType_STREAM_TYPE_CLIENT_STREAM,
+					UseWebSocket: true,
+				},
 			},
 			mode: conformancev1.TestSuite_TEST_MODE_SERVER,
 			cases: map[serverInstance][]string{
@@ -356,9 +384,11 @@ func TestNewTestCaseLibrary(t *testing.T) {
 					useTLS:      false,
 				}: {
 					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-unary",
+					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-client-stream",
 					"Connect GET/HTTPVersion:1/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/connect-get-unary",
 					"Connect Version Optional (server)/HTTPVersion:1/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/unary-without-connect-version-header",
 					"Max Receive Size (server)/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/unary-exceeds-limit",
+					"WebSocket/HTTPVersion:1/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/websocket-client-stream",
 				},
 				{
 					protocol:    conformancev1.Protocol_PROTOCOL_CONNECT,
@@ -916,6 +946,31 @@ func TestExpandRequestData(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestExpandRequestDataExpandsRawWebSocketMessages(t *testing.T) {
+	t.Parallel()
+	var testCase conformancev1.TestCase
+	err := protojson.Unmarshal([]byte(`{
+		"request": {
+			"requestMessages": [
+				{"@type": "type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest"},
+				{"@type": "type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest", "request_data": "AA=="}
+			],
+			"rawWebsocketRequest": {
+				"messages": [
+					{"type": "WEB_SOCKET_MESSAGE_TYPE_BINARY", "marker": "B", "contents": {"binary_message": {"@type": "type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest"}}},
+					{"type": "WEB_SOCKET_MESSAGE_TYPE_BINARY", "marker": "B", "contents": {"binary_message": {"@type": "type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest", "request_data": "AA=="}}}
+				]
+			}
+		},
+		"expandRequests": [{}, {"size_relative_to_limit": 1}]
+	}`), &testCase)
+	require.NoError(t, err)
+	require.NoError(t, expandRequestData(&testCase))
+	messages := testCase.GetRequest().GetRawWebsocketRequest().GetMessages()
+	require.Empty(t, messages[0].GetContents().GetBinaryMessage().GetValue())
+	require.Len(t, messages[1].GetContents().GetBinaryMessage().GetValue(), 200*1024+1)
 }
 
 func TestPopulateExpectedResponse(t *testing.T) {
