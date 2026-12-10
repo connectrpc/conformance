@@ -127,6 +127,9 @@ func (lib *testCaseLibrary) expandSuite(suite *conformancev1.TestSuite, configCa
 	if suite.ReliesOnConnectGet && !only(suite.RelevantProtocols, conformancev1.Protocol_PROTOCOL_CONNECT) {
 		return fmt.Errorf("suite %q is misconfigured: it relies on Connect GET support, but has unexpected relevant protocols: %v", suite.Name, suite.RelevantProtocols)
 	}
+	if suite.ReliesOnWebsocket && !only(suite.RelevantProtocols, conformancev1.Protocol_PROTOCOL_CONNECT) {
+		return fmt.Errorf("suite %q is misconfigured: it relies on WebSocket support, but has unexpected relevant protocols: %v", suite.Name, suite.RelevantProtocols)
+	}
 	if suite.ConnectVersionMode == conformancev1.TestSuite_CONNECT_VERSION_MODE_IGNORE && !only(suite.RelevantProtocols, conformancev1.Protocol_PROTOCOL_CONNECT) {
 		return fmt.Errorf("suite %q is misconfigured: it ignores Connect Version headers, but has unexpected relevant protocols: %v", suite.Name, suite.RelevantProtocols)
 	}
@@ -136,6 +139,14 @@ func (lib *testCaseLibrary) expandSuite(suite *conformancev1.TestSuite, configCa
 	protocols := suite.RelevantProtocols
 	if len(protocols) == 0 {
 		protocols = allProtocols
+	}
+	webSocketCases := []bool{false}
+	switch {
+	case suite.ReliesOnWebsocket:
+		webSocketCases = []bool{true} // can't run these cases w/out WebSocket
+	case len(suite.RelevantProtocols) == 0:
+		// suites that apply to all protocols also apply to WebSocket
+		webSocketCases = []bool{false, true}
 	}
 	for _, protocol := range protocols {
 		httpVersions := suite.RelevantHttpVersions
@@ -159,22 +170,25 @@ func (lib *testCaseLibrary) expandSuite(suite *conformancev1.TestSuite, configCa
 					}
 					for _, compression := range compressions {
 						for _, streamType := range allStreamTypes {
-							cfgCase := configCase{
-								Version:                httpVersion,
-								Protocol:               protocol,
-								Codec:                  codec,
-								Compression:            compression,
-								StreamType:             streamType,
-								UseTLS:                 tlsCase,
-								UseTLSClientCerts:      suite.ReliesOnTlsClientCerts,
-								UseConnectGET:          suite.ReliesOnConnectGet,
-								ConnectVersionMode:     suite.ConnectVersionMode,
-								UseMessageReceiveLimit: suite.ReliesOnMessageReceiveLimit,
-							}
-							if _, ok := configCases[cfgCase]; ok {
-								namePrefix := generateTestCasePrefix(suite, cfgCase)
-								if err := lib.expandCases(cfgCase, namePrefix, suite.TestCases); err != nil {
-									return fmt.Errorf("failed to expand test cases for suite %s: %w", suite.Name, err)
+							for _, webSocketCase := range webSocketCases {
+								cfgCase := configCase{
+									Version:                httpVersion,
+									Protocol:               protocol,
+									Codec:                  codec,
+									Compression:            compression,
+									StreamType:             streamType,
+									UseTLS:                 tlsCase,
+									UseTLSClientCerts:      suite.ReliesOnTlsClientCerts,
+									UseConnectGET:          suite.ReliesOnConnectGet,
+									ConnectVersionMode:     suite.ConnectVersionMode,
+									UseMessageReceiveLimit: suite.ReliesOnMessageReceiveLimit,
+									UseWebSocket:           webSocketCase,
+								}
+								if _, ok := configCases[cfgCase]; ok {
+									namePrefix := generateTestCasePrefix(suite, cfgCase)
+									if err := lib.expandCases(cfgCase, namePrefix, suite.TestCases); err != nil {
+										return fmt.Errorf("failed to expand test cases for suite %s: %w", suite.Name, err)
+									}
 								}
 							}
 						}
@@ -195,6 +209,16 @@ func (lib *testCaseLibrary) expandCases(cfgCase configCase, namePrefix []string,
 			return fmt.Errorf("test case #%d: test %s has no stream type specified", i+1, testCase.Request.TestName)
 		}
 		if testCase.Request.StreamType != cfgCase.StreamType {
+			continue
+		}
+		// Raw requests and responses are specific to the wire format, so a raw
+		// HTTP case cannot run over WebSocket and a raw WebSocket case cannot
+		// run over HTTP.
+		if cfgCase.UseWebSocket && (testCase.Request.RawRequest != nil || hasRawHTTPResponse(testCase.Request.RequestMessages)) {
+			continue
+		}
+		if !cfgCase.UseWebSocket && (testCase.Request.RawWebsocketRequest != nil ||
+			hasRawWebSocketResponse(testCase.Request.RequestMessages)) {
 			continue
 		}
 		if testCase.Request.GetService() == "" {
@@ -250,6 +274,7 @@ func (lib *testCaseLibrary) expandCases(cfgCase configCase, namePrefix []string,
 		testCase.Request.Protocol = cfgCase.Protocol
 		testCase.Request.Codec = cfgCase.Codec
 		testCase.Request.Compression = cfgCase.Compression
+		testCase.Request.UseWebsocket = cfgCase.UseWebSocket
 		// We always set this. If client-under-test does not support it, we just
 		// won't run the test cases that verify that it's enforced.
 		testCase.Request.MessageReceiveLimit = clientReceiveLimit
@@ -451,6 +476,14 @@ func parseTestSuites(testFileData map[string][]byte) (map[string]*conformancev1.
 				return nil, fmt.Errorf("%s: test case %q has raw request, but that is only allowed when mode is TEST_MODE_SERVER",
 					testFilePath, testCase.Request.TestName)
 			}
+			if testCase.Request.RawWebsocketRequest != nil && suite.Mode != conformancev1.TestSuite_TEST_MODE_SERVER {
+				return nil, fmt.Errorf("%s: test case %q has raw WebSocket request, but that is only allowed when mode is TEST_MODE_SERVER",
+					testFilePath, testCase.Request.TestName)
+			}
+			if testCase.Request.RawWebsocketRequest != nil && testCase.ExpectedResponse == nil {
+				return nil, fmt.Errorf("%s: test case %q has raw WebSocket request, but does not specify an explicit expected response",
+					testFilePath, testCase.Request.TestName)
+			}
 			if hasRawResponse(testCase.Request.RequestMessages) && suite.Mode != conformancev1.TestSuite_TEST_MODE_CLIENT {
 				return nil, fmt.Errorf("%s: test case %q has raw response, but that is only allowed when mode is TEST_MODE_CLIENT",
 					testFilePath, testCase.Request.TestName)
@@ -501,6 +534,7 @@ func expandRequestData(testCase *conformancev1.TestCase) error {
 			return fmt.Errorf("expand directive #%d (%d) results in an invalid request size: %d",
 				i+1, expandSz.GetSizeRelativeToLimit(), totalSize)
 		}
+		original := proto.CloneOf(testCase.Request.RequestMessages[i])
 		concreteReq, err := testCase.Request.RequestMessages[i].UnmarshalNew()
 		if err != nil {
 			return fmt.Errorf("request message #%d: %w", i+1, err)
@@ -551,8 +585,21 @@ func expandRequestData(testCase *conformancev1.TestCase) error {
 		if err := testCase.Request.RequestMessages[i].MarshalFrom(concreteReq); err != nil {
 			return fmt.Errorf("request message #%d: %w", i+1, err)
 		}
+		expandRawWebSocketMessages(testCase.Request.GetRawWebsocketRequest(), original, testCase.Request.RequestMessages[i])
 	}
 	return nil
+}
+
+// expandRawWebSocketMessages gives every scripted WebSocket message whose
+// contents are the request message original the expanded message instead, so
+// that a raw request can carry a message sized relative to the limit.
+func expandRawWebSocketMessages(raw *conformancev1.RawWebSocketRequest, original, expanded *anypb.Any) {
+	for _, message := range raw.GetMessages() {
+		contents := message.GetContents()
+		if current := contents.GetBinaryMessage(); current != nil && proto.Equal(current, original) {
+			contents.Data = &conformancev1.MessageContents_BinaryMessage{BinaryMessage: proto.CloneOf(expanded)}
+		}
+	}
 }
 
 // populateExpectedResponse populates the response we expected to get back from the server
@@ -594,25 +641,39 @@ func hasCodec(codecs []conformancev1.Codec, target conformancev1.Codec) bool {
 	return slices.Contains(codecs, target)
 }
 
+// hasRawResponse reports whether the first request directs the reference
+// server to send a raw response of either kind.
 func hasRawResponse(reqs []*anypb.Any) bool {
+	return hasRawHTTPResponse(reqs) || hasRawWebSocketResponse(reqs)
+}
+
+func hasRawHTTPResponse(reqs []*anypb.Any) bool {
+	httpDef, _ := rawResponseDefinitions(reqs)
+	return httpDef != nil
+}
+
+func hasRawWebSocketResponse(reqs []*anypb.Any) bool {
+	_, wsDef := rawResponseDefinitions(reqs)
+	return wsDef != nil
+}
+
+func rawResponseDefinitions(reqs []*anypb.Any) (*conformancev1.RawHTTPResponse, *conformancev1.RawWebSocketResponse) {
 	if len(reqs) == 0 {
-		return false
+		return nil, nil
 	}
 	msg, err := reqs[0].UnmarshalNew()
 	if err != nil {
-		return false // we'll deal with this error later
+		return nil, nil // we'll deal with this error later
 	}
 	switch msg := msg.(type) {
 	case unaryResponseDefiner:
-		if msg.GetResponseDefinition().GetRawResponse() != nil {
-			return true
-		}
+		def := msg.GetResponseDefinition()
+		return def.GetRawResponse(), def.GetRawWebsocketResponse()
 	case streamResponseDefiner:
-		if msg.GetResponseDefinition().GetRawResponse() != nil {
-			return true
-		}
+		def := msg.GetResponseDefinition()
+		return def.GetRawResponse(), def.GetRawWebsocketResponse()
 	}
-	return false
+	return nil, nil
 }
 
 // populates the expected response for a unary test case.
@@ -822,6 +883,9 @@ func generateTestCasePrefix(suite *conformancev1.TestSuite, cfgCase configCase) 
 	}
 	if len(suite.RelevantProtocols) != 1 {
 		components = append(components, fmt.Sprintf("Protocol:%s", cfgCase.Protocol))
+	}
+	if cfgCase.UseWebSocket {
+		components = append(components, "WebSocket:true")
 	}
 	if len(suite.RelevantCodecs) != 1 {
 		components = append(components, fmt.Sprintf("Codec:%s", cfgCase.Codec))
