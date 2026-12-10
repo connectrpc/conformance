@@ -100,11 +100,12 @@ type ServerCompatRequest struct {
 	// back the corresponding certificate in the ServerCompatResponse.
 	ServerCreds *TLSCreds `protobuf:"bytes,7,opt,name=server_creds,json=serverCreds,proto3" json:"server_creds,omitempty"`
 	// If true, the server must accept WebSocket streaming for the Connect
-	// protocol, with the allow list in websocket_allowed_headers. If false,
-	// the server must not accept WebSocket streaming.
+	// protocol, with the allow list in websocket_allowed_headers. The server
+	// also receives Connect requests that do not use WebSocket streaming.
 	//
-	// This will always be false unless protocol is PROTOCOL_CONNECT and
-	// http_version is HTTP_VERSION_1.
+	// This will always be false unless the config enables WebSocket
+	// streaming, protocol is PROTOCOL_CONNECT, and http_version is
+	// HTTP_VERSION_1.
 	UseWebsocket bool `protobuf:"varint,9,opt,name=use_websocket,json=useWebsocket,proto3" json:"use_websocket,omitempty"`
 	// The server must configure its allow list for a client's
 	// Leading-Metadata message with exactly these lower-case header names.

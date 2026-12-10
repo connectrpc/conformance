@@ -268,8 +268,10 @@ func TestNewTestCaseLibrary(t *testing.T) {
 					useTLS:      false,
 				}: {
 					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-unary",
+					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-client-stream",
 					"Connect GET/HTTPVersion:1/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/connect-get-unary",
 					"Connect Version Required (client)/HTTPVersion:1/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/unary-without-connect-version-header",
+					"WebSocket/HTTPVersion:1/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/websocket-client-stream",
 				},
 				{
 					protocol:    conformancev1.Protocol_PROTOCOL_CONNECT,
@@ -294,14 +296,6 @@ func TestNewTestCaseLibrary(t *testing.T) {
 					useTLS:      false,
 				}: {
 					"Basic/HTTPVersion:2/Protocol:PROTOCOL_GRPC/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-bidi-stream",
-				},
-				{
-					protocol:     conformancev1.Protocol_PROTOCOL_CONNECT,
-					httpVersion:  conformancev1.HTTPVersion_HTTP_VERSION_1,
-					useWebSocket: true,
-				}: {
-					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-client-stream",
-					"WebSocket/HTTPVersion:1/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/websocket-client-stream",
 				},
 			},
 		},
@@ -390,9 +384,11 @@ func TestNewTestCaseLibrary(t *testing.T) {
 					useTLS:      false,
 				}: {
 					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-unary",
+					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-client-stream",
 					"Connect GET/HTTPVersion:1/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/connect-get-unary",
 					"Connect Version Optional (server)/HTTPVersion:1/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/unary-without-connect-version-header",
 					"Max Receive Size (server)/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/unary-exceeds-limit",
+					"WebSocket/HTTPVersion:1/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/websocket-client-stream",
 				},
 				{
 					protocol:    conformancev1.Protocol_PROTOCOL_CONNECT,
@@ -417,14 +413,6 @@ func TestNewTestCaseLibrary(t *testing.T) {
 					useTLS:      false,
 				}: {
 					"Basic/HTTPVersion:2/Protocol:PROTOCOL_GRPC/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-bidi-stream",
-				},
-				{
-					protocol:     conformancev1.Protocol_PROTOCOL_CONNECT,
-					httpVersion:  conformancev1.HTTPVersion_HTTP_VERSION_1,
-					useWebSocket: true,
-				}: {
-					"Basic/HTTPVersion:1/Protocol:PROTOCOL_CONNECT/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/basic-client-stream",
-					"WebSocket/HTTPVersion:1/WebSocket:true/Codec:CODEC_PROTO/Compression:COMPRESSION_IDENTITY/TLS:false/websocket-client-stream",
 				},
 			},
 		},

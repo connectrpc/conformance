@@ -423,7 +423,6 @@ type serverInstance struct {
 	httpVersion       conformancev1.HTTPVersion
 	useTLS            bool
 	useTLSClientCerts bool
-	useWebSocket      bool
 }
 
 func serverInstanceForCase(testCase *conformancev1.TestCase) serverInstance {
@@ -432,7 +431,6 @@ func serverInstanceForCase(testCase *conformancev1.TestCase) serverInstance {
 		httpVersion:       testCase.Request.HttpVersion,
 		useTLS:            len(testCase.Request.ServerTlsCert) > 0,
 		useTLSClientCerts: testCase.Request.ClientTlsCreds != nil,
-		useWebSocket:      testCase.Request.UseWebsocket,
 	}
 }
 

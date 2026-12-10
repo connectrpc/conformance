@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -221,9 +222,13 @@ func TestRunTestCasesForServer(t *testing.T) {
 			t.Parallel()
 			results := newResults(conformancev1.TestSuite_TEST_MODE_UNSPECIFIED, len(requests), &testTrie{}, &testTrie{}, nil)
 
-			svrInstance, expectedSvrReqData := svrInstance, expectedSvrReqData
+			testCaseData, requests, expectedSvrReqData := testCaseData, requests, expectedSvrReqData
 			if testCase.websocket {
-				svrInstance.useWebSocket = true
+				// One WebSocket test case turns WebSocket on for the server.
+				testCaseData, requests = slices.Clone(testCaseData), slices.Clone(requests)
+				testCaseData[0], requests[0] = proto.CloneOf(testCaseData[0]), proto.CloneOf(requests[0])
+				testCaseData[0].Request.UseWebsocket = true
+				requests[0].UseWebsocket = true
 				var buf bytes.Buffer
 				err := internal.WriteDelimitedMessage(&buf, &conformancev1.ServerCompatRequest{
 					Protocol:                svrInstance.protocol,

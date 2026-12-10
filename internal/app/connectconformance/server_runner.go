@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -127,6 +128,11 @@ func runTestCasesForServer(
 		clientCreds = nil
 	}
 
+	// The server must accept WebSocket if any of its test cases use it.
+	useWebSocket := slices.ContainsFunc(testCases, func(testCase *conformancev1.TestCase) bool {
+		return testCase.Request.UseWebsocket
+	})
+
 	// Write server request.
 	err = internal.WriteDelimitedMessage(serverProcess.stdin, &conformancev1.ServerCompatRequest{
 		Protocol:      meta.protocol,
@@ -137,8 +143,8 @@ func runTestCasesForServer(
 		// We always set this. If server-under-test does not support it, we just
 		// won't run the test cases that verify that it's enforced.
 		MessageReceiveLimit:     serverReceiveLimit,
-		UseWebsocket:            meta.useWebSocket,
-		WebsocketAllowedHeaders: webSocketAllowedHeaders(meta.useWebSocket),
+		UseWebsocket:            useWebSocket,
+		WebsocketAllowedHeaders: webSocketAllowedHeaders(useWebSocket),
 	})
 	if err != nil {
 		results.failedToStart(testCases, fmt.Errorf("error writing server request: %w", err))

@@ -52,9 +52,9 @@ Fields in the request are:
    Note that this will only be present if `use_tls` is `true`.
 * `message_receive_limit` which specifies the maximum size in bytes for a message. If this value is non-zero, servers should reject
    any message from a client that is larger than the size indicated.
-* `use_websocket` which specifies whether the server must accept WebSocket streaming for the Connect protocol. If `false`, the
-   server must not accept it. This will only be `true` for test cases that use WebSocket streaming, where `protocol` is Connect
-   and `http_version` is HTTP 1.1.
+* `use_websocket` which, if `true`, signals to the server that it must accept WebSocket streaming for the Connect protocol.
+   The server also receives Connect requests that do not use WebSocket streaming. This will only be `true` if the config
+   enables WebSocket streaming (`supports_websocket`), `protocol` is Connect, and `http_version` is HTTP 1.1.
 * `websocket_allowed_headers` which specifies the lower-case header names on the allow list for a client's Leading-Metadata
    message. The list may be empty. Note that this will always be empty if `use_websocket` is `false`.
 
