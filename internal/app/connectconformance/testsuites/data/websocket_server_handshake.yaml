@@ -490,6 +490,7 @@ testCases:
       websocketCloseCode: 1000
       payloads:
         - requestInfo:
+            timeoutMs: 9999999999
             requests:
               - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
 

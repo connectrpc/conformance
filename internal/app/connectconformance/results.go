@@ -168,13 +168,6 @@ func (r *testResults) assert(
 	expected := definition.ExpectedResponse
 	var errs multiErrors
 
-	if definition.Request.UseWebsocket && definition.Request.TimeoutMs == nil {
-		// A server should bound a WebSocket RPC that asked for no deadline
-		// with one of its own, so a deadline it echoes back is not a sign
-		// that the client sent one.
-		actual = withoutEchoedTimeouts(actual)
-	}
-
 	otherErrors := definition.OtherAllowedErrorCodes
 	if definition.Request.TimeoutMs != nil && r.mode == conformancev1.TestSuite_TEST_MODE_SERVER &&
 		expected.Error != nil && expected.Error.Code == conformancev1.Code_CODE_DEADLINE_EXCEEDED &&
@@ -665,23 +658,4 @@ func joinAlternatives(values []string) string {
 		return strings.Join(values, " ")
 	}
 	return strings.Join(values, ", ")
-}
-
-// withoutEchoedTimeouts returns a copy of result in which no request info,
-// whether in a payload or in an error detail, carries a timeout.
-func withoutEchoedTimeouts(result *conformancev1.ClientResponseResult) *conformancev1.ClientResponseResult {
-	result = proto.CloneOf(result)
-	for _, payload := range result.GetPayloads() {
-		if payload.GetRequestInfo() != nil {
-			payload.RequestInfo.TimeoutMs = nil
-		}
-	}
-	for _, detail := range result.GetError().GetDetails() {
-		var info conformancev1.ConformancePayload_RequestInfo
-		if detail.MessageIs(&info) && detail.UnmarshalTo(&info) == nil {
-			info.TimeoutMs = nil
-			_ = detail.MarshalFrom(&info)
-		}
-	}
-	return result
 }
