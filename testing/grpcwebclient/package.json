@@ -5,13 +5,13 @@
     "build": "rm -rf ./dist && tsc --project tsconfig.json --module commonjs --outDir ./dist/cjs"
   },
   "dependencies": {
-    "@buf/googleapis_googleapis.protocolbuffers_js": "^4.0.3-20231214202519-a86849a25cc0.1",
-    "@types/node": "^26.6.6",
+    "@buf/googleapis_googleapis.protocolbuffers_js": "^4.0.3-20261015202054-8ac61b9e5023.1",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "google-protobuf": "^4.0.3",
     "grpc-web": "^2.1.1",
-    "prettier": "^3.9.10",
-    "puppeteer": "^25.16.0",
+    "prettier": "^3.10.2",
+    "puppeteer": "^25.19.0",
     "typescript": "^7.0.2"
   }
 }

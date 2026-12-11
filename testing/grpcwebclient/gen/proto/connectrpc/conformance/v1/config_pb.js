@@ -437,7 +437,8 @@ supportsTlsClientCerts: (f = jspb.Message.getBooleanField(msg, 8)) == null ? und
 supportsTrailers: (f = jspb.Message.getBooleanField(msg, 9)) == null ? undefined : f,
 supportsHalfDuplexBidiOverHttp1: (f = jspb.Message.getBooleanField(msg, 10)) == null ? undefined : f,
 supportsConnectGet: (f = jspb.Message.getBooleanField(msg, 11)) == null ? undefined : f,
-supportsMessageReceiveLimit: (f = jspb.Message.getBooleanField(msg, 12)) == null ? undefined : f
+supportsMessageReceiveLimit: (f = jspb.Message.getBooleanField(msg, 12)) == null ? undefined : f,
+supportsWebsocket: (f = jspb.Message.getBooleanField(msg, 13)) == null ? undefined : f
   };
 
   if (includeInstance) {
@@ -516,6 +517,10 @@ proto.connectrpc.conformance.v1.Features.deserializeBinaryFromReader = function(
     case 12:
       var value = /** @type {boolean} */ (reader.readBool());
       msg.setSupportsMessageReceiveLimit(value);
+      break;
+    case 13:
+      var value = /** @type {boolean} */ (reader.readBool());
+      msg.setSupportsWebsocket(value);
       break;
     default:
       reader.skipField();
@@ -627,6 +632,13 @@ proto.connectrpc.conformance.v1.Features.serializeBinaryToWriter = function(mess
   if (f != null) {
     writer.writeBool(
       12,
+      f
+    );
+  }
+  f = /** @type {boolean} */ (jspb.Message.getField(message, 13));
+  if (f != null) {
+    writer.writeBool(
+      13,
       f
     );
   }
@@ -1070,6 +1082,42 @@ proto.connectrpc.conformance.v1.Features.prototype.hasSupportsMessageReceiveLimi
 };
 
 
+/**
+ * optional bool supports_websocket = 13;
+ * @return {boolean}
+ */
+proto.connectrpc.conformance.v1.Features.prototype.getSupportsWebsocket = function() {
+  return /** @type {boolean} */ (jspb.Message.getBooleanFieldWithDefault(this, 13, false));
+};
+
+
+/**
+ * @param {boolean} value
+ * @return {!proto.connectrpc.conformance.v1.Features} returns this
+ */
+proto.connectrpc.conformance.v1.Features.prototype.setSupportsWebsocket = function(value) {
+  return jspb.Message.setField(this, 13, value);
+};
+
+
+/**
+ * Clears the field making it undefined.
+ * @return {!proto.connectrpc.conformance.v1.Features} returns this
+ */
+proto.connectrpc.conformance.v1.Features.prototype.clearSupportsWebsocket = function() {
+  return jspb.Message.setField(this, 13, undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.connectrpc.conformance.v1.Features.prototype.hasSupportsWebsocket = function() {
+  return jspb.Message.getField(this, 13) != null;
+};
+
+
 
 
 
@@ -1109,7 +1157,8 @@ compression: jspb.Message.getFieldWithDefault(msg, 4, 0),
 streamType: jspb.Message.getFieldWithDefault(msg, 5, 0),
 useTls: (f = jspb.Message.getBooleanField(msg, 6)) == null ? undefined : f,
 useTlsClientCerts: (f = jspb.Message.getBooleanField(msg, 7)) == null ? undefined : f,
-useMessageReceiveLimit: (f = jspb.Message.getBooleanField(msg, 8)) == null ? undefined : f
+useMessageReceiveLimit: (f = jspb.Message.getBooleanField(msg, 8)) == null ? undefined : f,
+useWebsocket: (f = jspb.Message.getBooleanField(msg, 9)) == null ? undefined : f
   };
 
   if (includeInstance) {
@@ -1177,6 +1226,10 @@ proto.connectrpc.conformance.v1.ConfigCase.deserializeBinaryFromReader = functio
     case 8:
       var value = /** @type {boolean} */ (reader.readBool());
       msg.setUseMessageReceiveLimit(value);
+      break;
+    case 9:
+      var value = /** @type {boolean} */ (reader.readBool());
+      msg.setUseWebsocket(value);
       break;
     default:
       reader.skipField();
@@ -1260,6 +1313,13 @@ proto.connectrpc.conformance.v1.ConfigCase.serializeBinaryToWriter = function(me
   if (f != null) {
     writer.writeBool(
       8,
+      f
+    );
+  }
+  f = /** @type {boolean} */ (jspb.Message.getField(message, 9));
+  if (f != null) {
+    writer.writeBool(
+      9,
       f
     );
   }
@@ -1461,6 +1521,42 @@ proto.connectrpc.conformance.v1.ConfigCase.prototype.clearUseMessageReceiveLimit
  */
 proto.connectrpc.conformance.v1.ConfigCase.prototype.hasUseMessageReceiveLimit = function() {
   return jspb.Message.getField(this, 8) != null;
+};
+
+
+/**
+ * optional bool use_websocket = 9;
+ * @return {boolean}
+ */
+proto.connectrpc.conformance.v1.ConfigCase.prototype.getUseWebsocket = function() {
+  return /** @type {boolean} */ (jspb.Message.getBooleanFieldWithDefault(this, 9, false));
+};
+
+
+/**
+ * @param {boolean} value
+ * @return {!proto.connectrpc.conformance.v1.ConfigCase} returns this
+ */
+proto.connectrpc.conformance.v1.ConfigCase.prototype.setUseWebsocket = function(value) {
+  return jspb.Message.setField(this, 9, value);
+};
+
+
+/**
+ * Clears the field making it undefined.
+ * @return {!proto.connectrpc.conformance.v1.ConfigCase} returns this
+ */
+proto.connectrpc.conformance.v1.ConfigCase.prototype.clearUseWebsocket = function() {
+  return jspb.Message.setField(this, 9, undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.connectrpc.conformance.v1.ConfigCase.prototype.hasUseWebsocket = function() {
+  return jspb.Message.getField(this, 9) != null;
 };
 
 

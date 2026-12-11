@@ -24,7 +24,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"connectrpc.com/conformance/internal"
@@ -85,10 +84,14 @@ type timeoutContextKey struct{}
 // TODO - We should add a check for the Connect version header and/or query param to the reference server checks
 // to verify that conformant client implementations always include it (to maximize inter-op, just in case a server is
 // configured to require it).
-func referenceServerChecks(handler http.Handler, errPrinter internal.Printer) http.HandlerFunc {
-	var callsMu sync.Mutex
-	calls := map[string]int{}
+func referenceServerChecks(handler http.Handler, errPrinter internal.Printer, calls *callCounter) http.HandlerFunc {
 	return func(respWriter http.ResponseWriter, req *http.Request) {
+		if internal.IsWebSocketUpgrade(req) {
+			// The client's headers arrive in its M message; webSocketChecks
+			// checks them once connect-go has read it.
+			handler.ServeHTTP(respWriter, withWebSocketHandshake(req))
+			return
+		}
 		testCaseName, ok := getTestCaseName(respWriter, req)
 		if !ok {
 			// This is the only hard failure. Without the test case name, we cannot provide feedback.
@@ -97,12 +100,8 @@ func referenceServerChecks(handler http.Handler, errPrinter internal.Printer) ht
 		}
 		feedback := &feedbackPrinter{p: errPrinter, testCaseName: testCaseName}
 
-		callsMu.Lock()
-		count := calls[testCaseName]
-		calls[testCaseName] = count + 1
-		callsMu.Unlock()
-		if count > 0 {
-			feedback.Printf("client sent another request (#%d) for the same test case", count+1)
+		if count := calls.add(testCaseName); count > 1 {
+			feedback.Printf("client sent another request (#%d) for the same test case", count)
 		}
 
 		if httpVersion, ok := enumValue("X-Expect-Http-Version", req.Header, conformancev1.HTTPVersion(0), feedback); ok {
@@ -355,6 +354,18 @@ func checkTLS(req *http.Request, feedback *feedbackPrinter) {
 	}
 }
 
+func isValidConnectTimeout(val string) bool {
+	if len(val) == 0 || len(val) > 10 {
+		return false
+	}
+	for _, char := range val {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func getHeader(headers http.Header, headerName string, feedback *feedbackPrinter) (string, bool) {
 	headerVals := headers.Values(headerName)
 	if len(headerVals) > 1 {
@@ -394,21 +405,13 @@ func extractTimeout(headers http.Header, protocol conformancev1.Protocol, feedba
 			break
 		}
 		headers.Del(connectTimeoutHeader)
-		intVal, err := strconv.ParseInt(val, 10, 64)
-		if err != nil || intVal < 0 {
-			feedback.Printf("invalid numeric value for %q header: %q", connectTimeoutHeader, val)
+		if !isValidConnectTimeout(val) {
+			feedback.Printf("invalid value for %q header: %q; must be 1 to 10 decimal digits", connectTimeoutHeader, val)
 			break
 		}
-		if intVal > 9999999999 { // 10 digit max
-			feedback.Printf("invalid numeric value (>10 digits) in %q header: %q", connectTimeoutHeader, val)
-			break
-		}
-		timeout := time.Duration(intVal) * time.Millisecond
-		if timeout.Milliseconds() != intVal {
-			// Overflow. Just use max possible value
-			timeout = time.Duration(math.MaxInt64)
-		}
-		return timeout, true
+		// Ten digits of milliseconds always fit in an int64 duration.
+		intVal, _ := strconv.ParseInt(val, 10, 64)
+		return time.Duration(intVal) * time.Millisecond, true
 	case conformancev1.Protocol_PROTOCOL_GRPC, conformancev1.Protocol_PROTOCOL_GRPC_WEB:
 		val, ok := getHeader(headers, grpcTimeoutHeader, feedback)
 		if !ok {

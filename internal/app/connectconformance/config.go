@@ -38,6 +38,7 @@ type configCase struct {
 	UseTLSClientCerts      bool
 	UseConnectGET          bool
 	UseMessageReceiveLimit bool
+	UseWebSocket           bool
 	ConnectVersionMode     conformancev1.TestSuite_ConnectVersionMode
 }
 
@@ -57,6 +58,7 @@ type supportedFeatures struct {
 	SupportsHalfDuplexBidiOverHTTP1 bool
 	SupportsConnectGet              bool
 	SupportsMessageReceiveLimit     bool
+	SupportsWebSocket               bool
 }
 
 // parseConfig loads all config cases from the given file name. If the given
@@ -79,7 +81,7 @@ func parseConfig(configFileName string, data []byte) ([]configCase, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", configFileName, err)
 	}
-	cases := computeCasesFromFeatures(features, nil, nil, nil)
+	cases := computeCasesFromFeatures(features, nil, nil, nil, nil)
 	for i, includeCase := range config.IncludeCases {
 		resolvedIncludes, err := resolveCase(features, includeCase)
 		if err != nil {
@@ -125,6 +127,7 @@ func resolveFeatures(features *conformancev1.Features) (supportedFeatures, error
 		SupportsHalfDuplexBidiOverHTTP1: features.GetSupportsHalfDuplexBidiOverHttp1(),
 		SupportsConnectGet:              features.GetSupportsConnectGet(),
 		SupportsMessageReceiveLimit:     features.GetSupportsMessageReceiveLimit(),
+		SupportsWebSocket:               features.GetSupportsWebsocket(),
 	}
 
 	// These flags should default to true if not provided
@@ -207,6 +210,15 @@ func resolveFeatures(features *conformancev1.Features) (supportedFeatures, error
 		}
 	}
 
+	if result.SupportsWebSocket {
+		if !contains(result.Versions, conformancev1.HTTPVersion_HTTP_VERSION_1) {
+			return result, errors.New("config features indicate WebSocket is supported but HTTP/1.1 is not")
+		}
+		if !contains(result.Protocols, conformancev1.Protocol_PROTOCOL_CONNECT) {
+			return result, errors.New("config features indicate WebSocket is supported but Connect protocol is not")
+		}
+	}
+
 	if len(result.Codecs) == 0 {
 		result.Codecs = []conformancev1.Codec{
 			conformancev1.Codec_CODEC_PROTO,
@@ -221,7 +233,8 @@ func resolveFeatures(features *conformancev1.Features) (supportedFeatures, error
 	}
 
 	includesFullDuplex := contains(result.StreamTypes, conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM)
-	onlyHTTP1 := !includesHTTP2 && !includesHTTP3
+	// WebSocket carries bidi streams of either kind over HTTP/1.1.
+	onlyHTTP1 := !includesHTTP2 && !includesHTTP3 && !result.SupportsWebSocket
 	if includesFullDuplex && onlyHTTP1 {
 		return result, errors.New("config features indicate full-duplex bidi streams are supported but neither HTTP/2 nor HTTP/3 included")
 	}
@@ -255,14 +268,30 @@ func resolveFeatures(features *conformancev1.Features) (supportedFeatures, error
 			}
 		}
 	}
+	if result.SupportsWebSocket && !slices.ContainsFunc(result.StreamTypes, webSocketCarries) {
+		return result, errors.New("config features indicate WebSocket is supported but neither client streams nor bidi streams are")
+	}
 
 	return result, nil
 }
 
+// webSocketCarries reports whether WebSocket carries RPCs of the given
+// stream type. Unary and server-stream RPCs always use HTTP.
+func webSocketCarries(streamType conformancev1.StreamType) bool {
+	switch streamType { //nolint:exhaustive
+	case conformancev1.StreamType_STREAM_TYPE_CLIENT_STREAM,
+		conformancev1.StreamType_STREAM_TYPE_HALF_DUPLEX_BIDI_STREAM,
+		conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM:
+		return true
+	default:
+		return false
+	}
+}
+
 // computeCasesFromFeatures expands the given features into all matching config
 // permutations.
-func computeCasesFromFeatures(features supportedFeatures, tlsCases, tlsClientCertCases, msgRecvLimitCases []bool) map[configCase]struct{} { //nolint:gocyclo
-	// if tlsCases, tlsClientCertCases, and msgRecvLimitCases not explicitly provided, derive them from features
+func computeCasesFromFeatures(features supportedFeatures, tlsCases, tlsClientCertCases, msgRecvLimitCases, webSocketCases []bool) map[configCase]struct{} { //nolint:gocyclo
+	// if tlsCases, tlsClientCertCases, msgRecvLimitCases, and webSocketCases not explicitly provided, derive them from features
 	if len(tlsCases) == 0 {
 		if features.SupportsTLS {
 			tlsCases = []bool{false, true}
@@ -282,6 +311,13 @@ func computeCasesFromFeatures(features supportedFeatures, tlsCases, tlsClientCer
 			msgRecvLimitCases = []bool{false, true}
 		} else {
 			msgRecvLimitCases = []bool{false}
+		}
+	}
+	if len(webSocketCases) == 0 {
+		if features.SupportsWebSocket {
+			webSocketCases = []bool{false, true}
+		} else {
+			webSocketCases = []bool{false}
 		}
 	}
 	cases := map[configCase]struct{}{}
@@ -309,16 +345,22 @@ func computeCasesFromFeatures(features supportedFeatures, tlsCases, tlsClientCer
 					}
 
 					for _, streamType := range features.StreamTypes {
+						overHTTP := contains(webSocketCases, false)
 						switch streamType { //nolint:exhaustive
 						case conformancev1.StreamType_STREAM_TYPE_HALF_DUPLEX_BIDI_STREAM:
 							if !features.SupportsHalfDuplexBidiOverHTTP1 && version == conformancev1.HTTPVersion_HTTP_VERSION_1 {
-								continue
+								overHTTP = false
 							}
 						case conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM:
 							if version == conformancev1.HTTPVersion_HTTP_VERSION_1 {
-								continue // HTTP/1.1 can't do full duplex
+								overHTTP = false // HTTP/1.1 can't do full duplex
 							}
 						}
+						// WebSocket is only for Connect, and the handshake requires HTTP/1.1
+						overWebSocket := contains(webSocketCases, true) &&
+							protocol == conformancev1.Protocol_PROTOCOL_CONNECT &&
+							version == conformancev1.HTTPVersion_HTTP_VERSION_1 &&
+							webSocketCarries(streamType)
 
 						for _, codec := range features.Codecs {
 							//nolint:staticcheck // staticcheck complains because this const is deprecated
@@ -329,7 +371,7 @@ func computeCasesFromFeatures(features supportedFeatures, tlsCases, tlsClientCer
 							for _, compression := range features.Compressions {
 								for _, connectGetCase := range connectGetCases {
 									for _, msgRecvLimitCase := range msgRecvLimitCases {
-										cases[configCase{
+										cfgCase := configCase{
 											Version:                version,
 											Protocol:               protocol,
 											Codec:                  codec,
@@ -339,7 +381,16 @@ func computeCasesFromFeatures(features supportedFeatures, tlsCases, tlsClientCer
 											UseTLSClientCerts:      tlsClientCertCase,
 											UseConnectGET:          connectGetCase,
 											UseMessageReceiveLimit: msgRecvLimitCase,
-										}] = struct{}{}
+										}
+										if overHTTP {
+											cases[cfgCase] = struct{}{}
+										}
+										// WebSocket cases never use compression or Connect GET
+										if overWebSocket && !connectGetCase &&
+											compression == conformancev1.Compression_COMPRESSION_IDENTITY {
+											cfgCase.UseWebSocket = true
+											cases[cfgCase] = struct{}{}
+										}
 									}
 								}
 							}
@@ -389,20 +440,21 @@ func resolveCase(features supportedFeatures, unresolvedCase *conformancev1.Confi
 	if unresolvedCase.Compression != conformancev1.Compression_COMPRESSION_UNSPECIFIED {
 		impliedFeatures.Compressions = []conformancev1.Compression{unresolvedCase.Compression}
 	}
+	if unresolvedCase.GetUseWebsocket() {
+		if !contains(impliedFeatures.Versions, conformancev1.HTTPVersion_HTTP_VERSION_1) {
+			return nil, errors.New("config case indicates WebSocket but not HTTP/1.1")
+		}
+		if !contains(impliedFeatures.Protocols, conformancev1.Protocol_PROTOCOL_CONNECT) {
+			return nil, errors.New("config case indicates WebSocket but not Connect protocol")
+		}
+	}
 	if unresolvedCase.StreamType != conformancev1.StreamType_STREAM_TYPE_UNSPECIFIED {
-		switch unresolvedCase.StreamType { //nolint:exhaustive
-		case conformancev1.StreamType_STREAM_TYPE_HALF_DUPLEX_BIDI_STREAM:
-			if !features.SupportsHalfDuplexBidiOverHTTP1 && only(impliedFeatures.Versions, conformancev1.HTTPVersion_HTTP_VERSION_1) {
-				return nil, errors.New("config case indicates half-duplex bidi stream type, but features indicate only HTTP/1.1 and that half-duplex is not supported over HTTP1.1")
-			}
-		case conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM:
-			if only(impliedFeatures.Versions, conformancev1.HTTPVersion_HTTP_VERSION_1) {
-				return nil, errors.New("config case indicates full-duplex bidi stream type, but features indicate only HTTP/1.1 which cannot support full-duplex")
-			}
+		if err := checkStreamType(features, impliedFeatures, unresolvedCase); err != nil {
+			return nil, err
 		}
 		impliedFeatures.StreamTypes = []conformancev1.StreamType{unresolvedCase.StreamType}
 	}
-	var tlsCases, tlsClientCertCases, msgReceiveLimitCases []bool
+	var tlsCases, tlsClientCertCases, msgReceiveLimitCases, webSocketCases []bool
 	if unresolvedCase.UseTls != nil {
 		tlsCases = []bool{unresolvedCase.GetUseTls()}
 	}
@@ -420,7 +472,34 @@ func resolveCase(features supportedFeatures, unresolvedCase *conformancev1.Confi
 	if unresolvedCase.UseMessageReceiveLimit != nil {
 		msgReceiveLimitCases = []bool{unresolvedCase.GetUseMessageReceiveLimit()}
 	}
-	return computeCasesFromFeatures(impliedFeatures, tlsCases, tlsClientCertCases, msgReceiveLimitCases), nil
+	if unresolvedCase.UseWebsocket != nil {
+		webSocketCases = []bool{unresolvedCase.GetUseWebsocket()}
+	}
+	return computeCasesFromFeatures(impliedFeatures, tlsCases, tlsClientCertCases, msgReceiveLimitCases, webSocketCases), nil
+}
+
+// checkStreamType reports whether the protocols and HTTP versions a config
+// case implies can carry its stream type.
+func checkStreamType(features, impliedFeatures supportedFeatures, unresolvedCase *conformancev1.ConfigCase) error {
+	if unresolvedCase.GetUseWebsocket() && !webSocketCarries(unresolvedCase.StreamType) {
+		return errors.New("config case indicates WebSocket, which carries only client streams and bidi streams")
+	}
+	// WebSocket carries bidi streams of either kind over HTTP/1.1.
+	usingWebSocket := (unresolvedCase.GetUseWebsocket() ||
+		(unresolvedCase.UseWebsocket == nil && features.SupportsWebSocket)) &&
+		contains(impliedFeatures.Protocols, conformancev1.Protocol_PROTOCOL_CONNECT)
+	onlyHTTP1 := only(impliedFeatures.Versions, conformancev1.HTTPVersion_HTTP_VERSION_1) && !usingWebSocket
+	switch unresolvedCase.StreamType { //nolint:exhaustive
+	case conformancev1.StreamType_STREAM_TYPE_HALF_DUPLEX_BIDI_STREAM:
+		if !features.SupportsHalfDuplexBidiOverHTTP1 && onlyHTTP1 {
+			return errors.New("config case indicates half-duplex bidi stream type, but features indicate only HTTP/1.1 and that half-duplex is not supported over HTTP1.1")
+		}
+	case conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM:
+		if onlyHTTP1 {
+			return errors.New("config case indicates full-duplex bidi stream type, but features indicate only HTTP/1.1 which cannot support full-duplex")
+		}
+	}
+	return nil
 }
 
 func checkForDeprecations(config *conformancev1.Config) {

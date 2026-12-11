@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -127,6 +128,11 @@ func runTestCasesForServer(
 		clientCreds = nil
 	}
 
+	// The server must accept WebSocket if any of its test cases use it.
+	useWebSocket := slices.ContainsFunc(testCases, func(testCase *conformancev1.TestCase) bool {
+		return testCase.Request.UseWebsocket
+	})
+
 	// Write server request.
 	err = internal.WriteDelimitedMessage(serverProcess.stdin, &conformancev1.ServerCompatRequest{
 		Protocol:      meta.protocol,
@@ -136,7 +142,9 @@ func runTestCasesForServer(
 		ClientTlsCert: clientCreds.GetCert(),
 		// We always set this. If server-under-test does not support it, we just
 		// won't run the test cases that verify that it's enforced.
-		MessageReceiveLimit: serverReceiveLimit,
+		MessageReceiveLimit:     serverReceiveLimit,
+		UseWebsocket:            useWebSocket,
+		WebsocketAllowedHeaders: webSocketAllowedHeaders(useWebSocket),
 	})
 	if err != nil {
 		results.failedToStart(testCases, fmt.Errorf("error writing server request: %w", err))
@@ -186,10 +194,13 @@ func runTestCasesForServer(
 		if req.RawRequest != nil {
 			req.RawRequest.Headers = append(req.RawRequest.Headers, testCaseHeader)
 		}
+		if req.RawWebsocketRequest != nil {
+			req.RawWebsocketRequest.Headers = append(req.RawWebsocketRequest.Headers, testCaseHeader)
+		}
 		if isReferenceServer {
 			// The reference server wants more metadata in headers, to perform add'l validations.
 			httpMethod := http.MethodPost
-			if req.UseGetHttpMethod {
+			if req.UseGetHttpMethod || req.UseWebsocket {
 				httpMethod = http.MethodGet
 			}
 			extraHeaders := []*conformancev1.Header{
@@ -260,6 +271,35 @@ func runTestCasesForServer(
 
 	// If there are any tests without outcomes, mark them now.
 	results.failRemaining(testCases, &failedToGetResultError{errNoOutcome})
+}
+
+// webSocketAllowedHeaders returns the allow list that the runner sends to a
+// server that is to accept WebSocket. A request header that a test case sends
+// over WebSocket needs an entry here.
+func webSocketAllowedHeaders(useWebSocket bool) []string {
+	if !useWebSocket {
+		return nil
+	}
+	return []string{
+		"x-test-case-name",
+		"x-conformance-test",
+		// Keys in websocket_server_metadata.yaml.
+		"x-test",
+		"x-test-bin",
+		"x-empty",
+		"x-from-metadata",
+		"forwarded",
+		"x-forwarded-host",
+		"x-real-ip",
+		// Headers that the runner sends to the reference server.
+		"x-expect-http-version",
+		"x-expect-http-method",
+		"x-expect-protocol",
+		"x-expect-codec",
+		"x-expect-compression",
+		"x-expect-tls",
+		"x-expect-client-cert",
+	}
 }
 
 type couldNotRunError struct {

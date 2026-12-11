@@ -59,6 +59,13 @@ configured when running tests:
   When `true`, the `mode` property must be set to indicate whether the client or server should support the limit. Defaults
   to `false`.
 
+* `reliesOnWebsocket` specifies that the suite relies on WebSocket streaming for the Connect protocol. If `true`, the test
+  cases will only be run over WebSocket, and `relevantProtocols` must list only `PROTOCOL_CONNECT`. Defaults to `false`.
+
+Suites that are not limited to certain protocols also run their client stream and bidi stream test cases over
+WebSocket, if the implementation under test supports it. Test cases with a raw HTTP request or a raw HTTP response
+are left out.
+
 ## Test Cases
 
 Test cases are specified in the `testCases` property of the suite. Each test case starts with the `request` property 
@@ -98,6 +105,7 @@ or must be specified together. If they are omitted, the runner will auto-populat
  > * `server_tls_cert`
  > * `client_tls_creds`
  > * `message_receive_limit`
+ > * `use_websocket`
  >
  > If a test is specific to one of the first four fields, it should instead be indicated in the directives for the test suite itself.
 

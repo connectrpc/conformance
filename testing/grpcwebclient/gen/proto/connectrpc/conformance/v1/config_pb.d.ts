@@ -109,6 +109,11 @@ export class Features extends jspb.Message {
   hasSupportsMessageReceiveLimit(): boolean;
   clearSupportsMessageReceiveLimit(): Features;
 
+  getSupportsWebsocket(): boolean;
+  setSupportsWebsocket(value: boolean): Features;
+  hasSupportsWebsocket(): boolean;
+  clearSupportsWebsocket(): Features;
+
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): Features.AsObject;
   static toObject(includeInstance: boolean, msg: Features): Features.AsObject;
@@ -131,6 +136,7 @@ export namespace Features {
     supportsHalfDuplexBidiOverHttp1?: boolean,
     supportsConnectGet?: boolean,
     supportsMessageReceiveLimit?: boolean,
+    supportsWebsocket?: boolean,
   }
 
   export enum SupportsH2cCase { 
@@ -167,6 +173,11 @@ export namespace Features {
     _SUPPORTS_MESSAGE_RECEIVE_LIMIT_NOT_SET = 0,
     SUPPORTS_MESSAGE_RECEIVE_LIMIT = 12,
   }
+
+  export enum SupportsWebsocketCase { 
+    _SUPPORTS_WEBSOCKET_NOT_SET = 0,
+    SUPPORTS_WEBSOCKET = 13,
+  }
 }
 
 export class ConfigCase extends jspb.Message {
@@ -200,6 +211,11 @@ export class ConfigCase extends jspb.Message {
   hasUseMessageReceiveLimit(): boolean;
   clearUseMessageReceiveLimit(): ConfigCase;
 
+  getUseWebsocket(): boolean;
+  setUseWebsocket(value: boolean): ConfigCase;
+  hasUseWebsocket(): boolean;
+  clearUseWebsocket(): ConfigCase;
+
   serializeBinary(): Uint8Array;
   toObject(includeInstance?: boolean): ConfigCase.AsObject;
   static toObject(includeInstance: boolean, msg: ConfigCase): ConfigCase.AsObject;
@@ -218,6 +234,7 @@ export namespace ConfigCase {
     useTls?: boolean,
     useTlsClientCerts?: boolean,
     useMessageReceiveLimit?: boolean,
+    useWebsocket?: boolean,
   }
 
   export enum UseTlsCase { 
@@ -233,6 +250,11 @@ export namespace ConfigCase {
   export enum UseMessageReceiveLimitCase { 
     _USE_MESSAGE_RECEIVE_LIMIT_NOT_SET = 0,
     USE_MESSAGE_RECEIVE_LIMIT = 8,
+  }
+
+  export enum UseWebsocketCase { 
+    _USE_WEBSOCKET_NOT_SET = 0,
+    USE_WEBSOCKET = 9,
   }
 }
 

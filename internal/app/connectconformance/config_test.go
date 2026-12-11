@@ -556,6 +556,72 @@ func TestParseConfig_RejectsInvalidConfigurations(t *testing.T) {
 			expectedErr: "config case indicates full-duplex bidi stream type, but features indicate only HTTP/1.1 which cannot support full-duplex",
 		},
 		{
+			name: "features: WebSocket without HTTP/1.1",
+			config: `features:
+                        versions: [HTTP_VERSION_2]
+                        supportsWebsocket: true`,
+			expectedErr: "config features indicate WebSocket is supported but HTTP/1.1 is not",
+		},
+		{
+			name: "features: WebSocket without Connect",
+			config: `features:
+                        protocols: [PROTOCOL_GRPC, PROTOCOL_GRPC_WEB]
+                        supportsWebsocket: true`,
+			expectedErr: "config features indicate WebSocket is supported but Connect protocol is not",
+		},
+		{
+			name: "included case: WebSocket over HTTP/2",
+			config: `
+                     features:
+                        versions: [HTTP_VERSION_1, HTTP_VERSION_2]
+                        supportsWebsocket: true
+                     include_cases:
+                      - version: HTTP_VERSION_2
+                        useWebsocket: true`,
+			expectedErr: "config case indicates WebSocket but not HTTP/1.1",
+		},
+		{
+			name: "included case: WebSocket with gRPC-Web",
+			config: `
+                     features:
+                        versions: [HTTP_VERSION_1, HTTP_VERSION_2]
+                        supportsWebsocket: true
+                     include_cases:
+                      - protocol: PROTOCOL_GRPC_WEB
+                        useWebsocket: true`,
+			expectedErr: "config case indicates WebSocket but not Connect protocol",
+		},
+		{
+			name: "features: WebSocket with only unary and server streams",
+			config: `features:
+                        versions: [HTTP_VERSION_1]
+                        streamTypes: [STREAM_TYPE_UNARY, STREAM_TYPE_SERVER_STREAM]
+                        supportsWebsocket: true`,
+			expectedErr: "config features indicate WebSocket is supported but neither client streams nor bidi streams are",
+		},
+		{
+			name: "included case: unary over WebSocket",
+			config: `
+                     features:
+                        versions: [HTTP_VERSION_1]
+                        supportsWebsocket: true
+                     include_cases:
+                      - streamType: STREAM_TYPE_UNARY
+                        useWebsocket: true`,
+			expectedErr: "config case indicates WebSocket, which carries only client streams and bidi streams",
+		},
+		{
+			name: "included case: full-duplex with only HTTP/1 and gRPC-Web",
+			config: `
+                     features:
+                        versions: [HTTP_VERSION_1]
+                        supportsWebsocket: true
+                     include_cases:
+                      - protocol: PROTOCOL_GRPC_WEB
+                        streamType: STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM`,
+			expectedErr: "config case indicates full-duplex bidi stream type, but features indicate only HTTP/1.1 which cannot support full-duplex",
+		},
+		{
 			name: "included case: TLS client certs without TLS (a)",
 			config: `
                      features:
@@ -583,6 +649,67 @@ func TestParseConfig_RejectsInvalidConfigurations(t *testing.T) {
 			t.Log(err)
 		})
 	}
+}
+
+func TestParseConfig_WebSocket(t *testing.T) {
+	t.Parallel()
+	cases, err := parseConfig("config.yaml", []byte(`
+                     features:
+                        versions: [HTTP_VERSION_1, HTTP_VERSION_2]
+                        protocols: [PROTOCOL_CONNECT, PROTOCOL_GRPC_WEB]
+                        compressions: [COMPRESSION_IDENTITY, COMPRESSION_GZIP]
+                        supportsWebsocket: true
+                     exclude_cases:
+                      - useWebsocket: true
+                        codec: CODEC_JSON`))
+	require.NoError(t, err)
+	// stream types over HTTP/1.1, with and without WebSocket
+	streamTypes := map[bool]map[conformancev1.StreamType]bool{true: {}, false: {}}
+	for _, cfgCase := range cases {
+		if cfgCase.Version == conformancev1.HTTPVersion_HTTP_VERSION_1 {
+			streamTypes[cfgCase.UseWebSocket][cfgCase.StreamType] = true
+		}
+		if !cfgCase.UseWebSocket {
+			continue
+		}
+		// The handshake requires HTTP/1.1, and WebSocket cases never use
+		// compression or Connect GET.
+		require.Equal(t, conformancev1.Protocol_PROTOCOL_CONNECT, cfgCase.Protocol)
+		require.Equal(t, conformancev1.HTTPVersion_HTTP_VERSION_1, cfgCase.Version)
+		require.Equal(t, conformancev1.Compression_COMPRESSION_IDENTITY, cfgCase.Compression)
+		require.False(t, cfgCase.UseConnectGET)
+		// JSON is excluded for WebSocket only.
+		require.Equal(t, conformancev1.Codec_CODEC_PROTO, cfgCase.Codec)
+	}
+	require.True(t, streamTypes[true][conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM])
+	require.True(t, streamTypes[true][conformancev1.StreamType_STREAM_TYPE_HALF_DUPLEX_BIDI_STREAM])
+	require.True(t, streamTypes[true][conformancev1.StreamType_STREAM_TYPE_CLIENT_STREAM])
+	// Unary and server-stream RPCs are not carried over WebSocket.
+	require.False(t, streamTypes[true][conformancev1.StreamType_STREAM_TYPE_UNARY])
+	require.False(t, streamTypes[true][conformancev1.StreamType_STREAM_TYPE_SERVER_STREAM])
+	require.False(t, streamTypes[false][conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM])
+	require.False(t, streamTypes[false][conformancev1.StreamType_STREAM_TYPE_HALF_DUPLEX_BIDI_STREAM])
+}
+
+func TestParseConfig_WebSocketOnlyOverHTTP1(t *testing.T) {
+	t.Parallel()
+	// Only WebSocket can carry full-duplex bidi streams over HTTP/1.1, so a
+	// configuration with no other HTTP version still tests them.
+	cases, err := parseConfig("config.yaml", []byte(`features:
+                        versions: [HTTP_VERSION_1]
+                        protocols: [PROTOCOL_CONNECT]
+                        supportsTls: false
+                        supportsH2c: false
+                        supportsWebsocket: true`))
+	require.NoError(t, err)
+	var fullDuplex bool
+	for _, cfgCase := range cases {
+		if cfgCase.StreamType == conformancev1.StreamType_STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM {
+			require.True(t, cfgCase.UseWebSocket)
+			fullDuplex = true
+		}
+	}
+	require.True(t, fullDuplex)
 }
 
 func computePermutations(

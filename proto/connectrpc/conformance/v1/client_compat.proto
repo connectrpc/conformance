@@ -76,6 +76,11 @@ message ClientCompatRequest {
   // Unary, this instructs the client to use a GET HTTP method
   // when making the request.
   bool use_get_http_method = 14;
+  // If protocol indicates Connect and stream type indicates client
+  // stream or bidi stream, this instructs the client to use WebSocket
+  // streaming when making the request. Request headers are then sent in
+  // the client's M message, not in the HTTP headers of the handshake.
+  bool use_websocket = 22;
   // Any request headers that should be sent as part of the request.
   // These include only custom header metadata. Headers that are
   // part of the relevant protocol (such as "content-type", etc) should
@@ -149,6 +154,18 @@ message ClientCompatRequest {
   // provided and valid so that the reference client knows how it
   // should try to interpret the server's response.
   RawHTTPRequest raw_request = 20;
+
+  // The following field is only used by the reference client. If
+  // you are implementing a client under test, you may ignore it
+  // or respond with an error if the client receives a request where
+  // it is set.
+  //
+  // It is the counterpart of raw_request when use_websocket is set. When
+  // present, it defines the handshake and the WebSocket messages that will be
+  // sent instead of the ones the client would otherwise produce. The above
+  // group of fields must still be provided and valid so that the reference
+  // client knows how it should try to interpret the server's response.
+  RawWebSocketRequest raw_websocket_request = 21;
 }
 
 // The outcome of one ClientCompatRequest.
@@ -201,6 +218,13 @@ message ClientResponseResult {
   // If you are implementing a client-under-test, you should ignore this field
   // and leave it unset.
   repeated string feedback = 7;
+  // The following field is only set by the reference client, and only for
+  // requests that set use_websocket. It is the status code in the
+  // server's WebSocket Close frame. A connection that ended without a Close
+  // frame is reported as 1006, as RFC 6455 section 7.1.5 prescribes.
+  // If you are implementing a client-under-test, you should ignore this field
+  // and leave it unset.
+  optional int32 websocket_close_code = 8;
 }
 
 // The client is not able to fulfill the ClientCompatRequest. This may be due

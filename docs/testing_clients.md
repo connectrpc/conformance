@@ -94,6 +94,11 @@ There are two other kinds of fields in the request:
      when correctly configured. This field can be ignored when the `protocol` is not Connect.
      If the client implementation does not support "GET", it should be correctly configured
      in the config YAML, and this field can be ignored.
+   * `use_websocket`: If true, the client should use WebSocket streaming when sending the
+     request. This is only set for client and bidirectional streams, when the `protocol` is
+     Connect, the `http_version` is HTTP 1.1, and the `compression` is "identity". If the
+     client implementation does not support WebSocket streaming, it should be correctly
+     configured in the config YAML, and this field can be ignored.
    * `request_headers`: Request header metadata to send with the RPC.
    * `request_messages`: Request message data to send as part of the RPC request.
    * `timeout_ms`: A timeout for the RPC, which is used to set a deadline.
