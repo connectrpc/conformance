@@ -135,7 +135,7 @@ func newHTTP1Transport(tlsConf *tls.Config, disableKeepAlives bool, maxConnsPerH
 	}
 	return roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 		resp, err := httpTransport.RoundTrip(req)
-		if resp != nil &&
+		if resp != nil && !internal.IsWebSocketUpgrade(req) &&
 			strings.HasSuffix(req.URL.Path, conformancev1connect.ConformanceServiceBidiStreamProcedure) {
 			// To force support for bidirectional RPC over HTTP 1.1 (for half-duplex testing),
 			// we "trick" the client into thinking this is HTTP/2. We have to do this because

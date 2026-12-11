@@ -404,10 +404,11 @@ jobs:
         env:
           # connect-kotlin generates its conformance code from its pinned release.
           PROTOS_PINNED: true
-        # -o keeps make from replacing the runner with the pinned release.
+        # CONNECT_CONFORMANCE keeps make from replacing the runner with the
+        # pinned release.
         run: |
           "${GITHUB_WORKSPACE}/.github/impl-conformance/impl-conformance.sh" run connect-kotlin client \
-            make -o .tmp/bin/connectconformance runconformance
+            make CONNECT_CONFORMANCE=.tmp/bin/connectconformance runconformance
       - uses: actions/upload-artifact@v7
         if: always()
         with:

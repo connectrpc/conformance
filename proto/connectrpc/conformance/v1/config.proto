@@ -80,6 +80,10 @@ message Features {
   // Whether a message receive limit is supported.
   // If absent, true is assumed.
   optional bool supports_message_receive_limit = 12;
+  // Whether WebSocket streaming is supported for the Connect protocol.
+  // If absent, false is assumed. This should not be set unless the
+  // Connect protocol and HTTP/1.1 are supported.
+  optional bool supports_websocket = 13;
 }
 
 // ConfigCase represents a single resolved configuration case. When tests are
@@ -110,6 +114,9 @@ message ConfigCase {
   // limits but also cases that do test message receive limits if
   // features indicate they are supported.
   optional bool use_message_receive_limit = 8;
+  // If absent, indicates cases that do not use WebSocket but also
+  // cases that use WebSocket if features indicate it is supported.
+  optional bool use_websocket = 9;
 }
 
 enum HTTPVersion {
