@@ -29,7 +29,7 @@ testCases:
     testName: client-stream/cancel-before-close-send
     streamType: STREAM_TYPE_CLIENT_STREAM
     cancel:
-      beforeCloseSend:
+      beforeCloseSend: {}
     requestMessages:
     - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
       responseDefinition:
@@ -152,7 +152,7 @@ testCases:
     testName: bidi-stream/full-duplex/cancel-before-close-send
     streamType: STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM
     cancel:
-      beforeCloseSend:
+      beforeCloseSend: {}
     requestMessages:
     - "@type": type.googleapis.com/connectrpc.conformance.v1.BidiStreamRequest
       responseDefinition:
@@ -252,7 +252,7 @@ testCases:
     testName: bidi-stream/half-duplex/cancel-before-close-send
     streamType: STREAM_TYPE_HALF_DUPLEX_BIDI_STREAM
     cancel:
-      beforeCloseSend:
+      beforeCloseSend: {}
     requestMessages:
     - "@type": type.googleapis.com/connectrpc.conformance.v1.BidiStreamRequest
       responseDefinition:
