@@ -375,7 +375,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: connectrpc/connect-kotlin
-          ref: ${{ needs.prepare.outputs.implementation-ref }}
+          # DO NOT MERGE: the branch of connectrpc/connect-kotlin#629.
+          ref: timo/conformance-runner-override
           path: connect-kotlin
       - uses: actions/setup-java@v6
         with:

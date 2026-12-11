@@ -1,3 +1,4 @@
+# DO NOT MERGE: this line makes the workflow run the suite.
 name: Basic
 # The Basic suite represents basic success and error response tests across
 # all types of streams.
