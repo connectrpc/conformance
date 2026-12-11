@@ -1,0 +1,674 @@
+# Tests of how a Connect-over-WebSocket server handles the handshake and the
+# handshake URI. Headings are those of "WebSocket Streaming RPCs" in the
+# Connect protocol reference.
+name: WebSocket Server Handshake
+mode: TEST_MODE_SERVER
+relevantProtocols:
+  - PROTOCOL_CONNECT
+relevantCodecs:
+  - CODEC_JSON
+relevantCompressions:
+  - COMPRESSION_IDENTITY
+reliesOnWebsocket: true
+testCases:
+  # WebSocket-Response: a token that is not a Connect-over-WebSocket token fails
+  # the handshake with 400, and the upgrade is not completed.
+  - request:
+      testName: subprotocol/unrecognized-token
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        subprotocols: [ "connectrpc.2+json" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 400
+      error:
+        # mapped from the 400 status code
+        code: CODE_INTERNAL
+    # Handshake Failures and In-Band Rejections: a Connect error in the response
+    # body sets the code, and the protocol does not say which, so only the
+    # status is checked.
+    otherAllowedErrorCodes: [ CODE_CANCELED, CODE_UNKNOWN, CODE_INVALID_ARGUMENT, CODE_DEADLINE_EXCEEDED, CODE_NOT_FOUND, CODE_ALREADY_EXISTS, CODE_PERMISSION_DENIED, CODE_RESOURCE_EXHAUSTED, CODE_FAILED_PRECONDITION, CODE_ABORTED, CODE_OUT_OF_RANGE, CODE_UNIMPLEMENTED, CODE_UNAVAILABLE, CODE_DATA_LOSS, CODE_UNAUTHENTICATED ]
+
+  # WebSocket-Response: tokens are matched case-sensitively, so a token that
+  # differs from a supported one only in case is not supported, and the
+  # handshake fails with 400.
+  - request:
+      testName: subprotocol/token-in-other-case
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        subprotocols: [ "ConnectRPC.1+json", "connectrpc.1+JSON" ]
+    expectedResponse:
+      httpStatusCode: 400
+      error:
+        # mapped from the 400 status code
+        code: CODE_INTERNAL
+    # Handshake Failures and In-Band Rejections: a Connect error in the response
+    # body sets the code.
+    otherAllowedErrorCodes: [ CODE_CANCELED, CODE_UNKNOWN, CODE_INVALID_ARGUMENT, CODE_DEADLINE_EXCEEDED, CODE_NOT_FOUND, CODE_ALREADY_EXISTS, CODE_PERMISSION_DENIED, CODE_RESOURCE_EXHAUSTED, CODE_FAILED_PRECONDITION, CODE_ABORTED, CODE_OUT_OF_RANGE, CODE_UNIMPLEMENTED, CODE_UNAVAILABLE, CODE_DATA_LOSS, CODE_UNAUTHENTICATED ]
+
+  # Origin Validation: a cross-origin handshake is refused with 403, before the
+  # upgrade.
+  - request:
+      testName: origin/cross-origin
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        headers:
+          - name: origin
+            value: [ "https://attacker.example" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 403
+      error:
+        # mapped from the 403 status code
+        code: CODE_PERMISSION_DENIED
+    # Handshake Failures and In-Band Rejections: a Connect error in the response
+    # body sets the code.
+    otherAllowedErrorCodes: [ CODE_CANCELED, CODE_UNKNOWN, CODE_INVALID_ARGUMENT, CODE_DEADLINE_EXCEEDED, CODE_NOT_FOUND, CODE_ALREADY_EXISTS, CODE_RESOURCE_EXHAUSTED, CODE_FAILED_PRECONDITION, CODE_ABORTED, CODE_OUT_OF_RANGE, CODE_UNIMPLEMENTED, CODE_INTERNAL, CODE_UNAVAILABLE, CODE_DATA_LOSS, CODE_UNAUTHENTICATED ]
+
+  # Origin Validation: the origin is checked before the upgrade, so a
+  # cross-origin handshake for a unary procedure is also refused with 403.
+  - request:
+      testName: origin/cross-origin-unary-procedure
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        path: /connectrpc.conformance.v1.ConformanceService/Unary
+        headers:
+          - name: origin
+            value: [ "https://attacker.example" ]
+    expectedResponse:
+      httpStatusCode: 403
+      error:
+        # mapped from the 403 status code
+        code: CODE_PERMISSION_DENIED
+    # Handshake Failures and In-Band Rejections: a Connect error in the response
+    # body sets the code.
+    otherAllowedErrorCodes: [ CODE_CANCELED, CODE_UNKNOWN, CODE_INVALID_ARGUMENT, CODE_DEADLINE_EXCEEDED, CODE_NOT_FOUND, CODE_ALREADY_EXISTS, CODE_RESOURCE_EXHAUSTED, CODE_FAILED_PRECONDITION, CODE_ABORTED, CODE_OUT_OF_RANGE, CODE_UNIMPLEMENTED, CODE_INTERNAL, CODE_UNAVAILABLE, CODE_DATA_LOSS, CODE_UNAUTHENTICATED ]
+
+  # Origin Validation: same-origin compares only the host and port. Behind a
+  # TLS-terminating proxy the page's origin is https on a plaintext connection,
+  # so a scheme inferred from the connection or from proxy headers is not
+  # compared.
+  - request:
+      testName: origin/scheme-not-compared
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        headers:
+          - name: host
+            value: [ "api.example.com" ]
+          - name: origin
+            value: [ "https://api.example.com" ]
+          - name: x-forwarded-proto
+            value: [ "http" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+
+  # Origin Validation: an opaque origin is not the server's host, so it is
+  # cross-origin.
+  - request:
+      testName: origin/null
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        headers:
+          - name: origin
+            value: [ "null" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 403
+      error:
+        code: CODE_PERMISSION_DENIED
+    # Handshake Failures and In-Band Rejections: a Connect error in the response
+    # body sets the code.
+    otherAllowedErrorCodes: [ CODE_CANCELED, CODE_UNKNOWN, CODE_INVALID_ARGUMENT, CODE_DEADLINE_EXCEEDED, CODE_NOT_FOUND, CODE_ALREADY_EXISTS, CODE_RESOURCE_EXHAUSTED, CODE_FAILED_PRECONDITION, CODE_ABORTED, CODE_OUT_OF_RANGE, CODE_UNIMPLEMENTED, CODE_INTERNAL, CODE_UNAVAILABLE, CODE_DATA_LOSS, CODE_UNAUTHENTICATED ]
+
+  # Compression and Size Limits: a server must impose no_context_takeover in
+  # both directions, or leave compression off. The reference client fails the
+  # RPC if it does neither.
+  - request:
+      testName: compression/context-takeover-offered
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        offerContextTakeover: true
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+
+  # Handshake Failures and In-Band Rejections, Deadlines and Keepalive: an
+  # invalid deadline is an RPC failure, so it is reported in band as
+  # invalid_argument after a completed upgrade, and the RPC is not run. The
+  # server does not wait for the client's M. This client sends nothing.
+  - request:
+      testName: deadline/not-a-number
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "soon" ]
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_INVALID_ARGUMENT
+  - request:
+      testName: deadline/negative
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "-1000" ]
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_INVALID_ARGUMENT
+  - request:
+      testName: deadline/more-than-ten-digits
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "12345678901" ]
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_INVALID_ARGUMENT
+
+  # Deadlines and Keepalive: the query parameter bounds the whole RPC, and the
+  # server enforces it. The reference client sends no deadline of its own here.
+  - request:
+      testName: deadline/enforced
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "200" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - type: WEB_SOCKET_MESSAGE_TYPE_TEXT
+            marker: "B"
+            contents: { text: '{"responseDefinition": {"responseDelayMs": 1500}}' }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_DEADLINE_EXCEEDED
+
+  # WebSocket-Request: query parameters may appear in any order, and a server
+  # ignores those it does not know. The reference client sends them sorted by
+  # name, so the deadline is between the other two, and it is still enforced.
+  - request:
+      testName: query/unknown-parameters
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: before
+            value: [ "1" ]
+          - name: connect-timeout-ms
+            value: [ "200" ]
+          - name: last
+            value: [ "" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - type: WEB_SOCKET_MESSAGE_TYPE_TEXT
+            marker: "B"
+            contents: { text: '{"responseDefinition": {"responseDelayMs": 1500}}' }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_DEADLINE_EXCEEDED
+
+  # Request Metadata and Allow List: a deadline travels only as a query
+  # parameter. A header named like it is removed and does not bound the RPC.
+  - request:
+      testName: deadline/header-ignored
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        headers:
+          - name: connect-timeout-ms
+            value: [ "1" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - type: WEB_SOCKET_MESSAGE_TYPE_TEXT
+            marker: "B"
+            contents: { text: '{"responseDefinition": {"responseDelayMs": 200}}' }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+                responseDefinition:
+                  responseDelayMs: 200
+
+  # WebSocket-Request, WebSocket-Response: a client may offer several tokens,
+  # most preferred first. A server skips one it does not recognize and selects
+  # the first it supports.
+  - request:
+      testName: subprotocol/several-tokens
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        subprotocols: [ "connectrpc.2+json", "connectrpc.1+json" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+
+  # WebSocket-Response: a token for a codec the server does not support is
+  # skipped, not refused, so the client reaches a codec they share.
+  - request:
+      testName: subprotocol/unsupported-codec-token
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        subprotocols: [ "connectrpc.1+unsupported", "connectrpc.1+json" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+
+  # Deadlines and Keepalive: a deadline given more than once is invalid, and
+  # the RPC is not run.
+  - request:
+      testName: deadline/repeated
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "5000", "6000" ]
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_INVALID_ARGUMENT
+
+  # Deadlines and Keepalive: a deadline of 0 has already passed, so the RPC
+  # fails without running.
+  - request:
+      testName: deadline/zero
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "0" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_DEADLINE_EXCEEDED
+
+  # Handshake Failures and In-Band Rejections: a handshake URI that names a
+  # procedure the server does not serve is either refused with 404, from which
+  # the client infers unimplemented, or upgraded and answered in-band with an S
+  # carrying unimplemented. The HTTP status is left unchecked so that both pass.
+  - request:
+      testName: path/unknown-procedure
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        path: /connectrpc.conformance.v1.ConformanceService/NoSuchMethod
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      websocketCloseCode: 1000
+      error:
+        code: CODE_UNIMPLEMENTED
+
+  # Handshake Failures and In-Band Rejections: a handshake for a unary
+  # procedure is answered in-band with unimplemented, without waiting for the
+  # client's M, and the server closes with 1000. This client sends nothing.
+  - request:
+      testName: path/unary-procedure
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        path: /connectrpc.conformance.v1.ConformanceService/Unary
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_UNIMPLEMENTED
+
+  # Handshake Failures and In-Band Rejections: the same holds for a
+  # server-stream procedure. The handler is not run, so the response that the
+  # request asks for is not sent.
+  - request:
+      testName: path/server-stream-procedure
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        path: /connectrpc.conformance.v1.ConformanceService/ServerStream
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - type: WEB_SOCKET_MESSAGE_TYPE_TEXT
+            marker: "B"
+            contents: { text: '{"responseDefinition": {"responseData": ["AQID"]}}' }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_UNIMPLEMENTED
+
+  # Deadlines and Keepalive: an empty value is invalid, reported as
+  # invalid_argument in-band.
+  - request:
+      testName: deadline/empty
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "" ]
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_INVALID_ARGUMENT
+
+  # Deadlines and Keepalive: a decimal point is not a digit, so the value is
+  # invalid.
+  - request:
+      testName: deadline/decimal
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "1.5" ]
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_INVALID_ARGUMENT
+
+  # Deadlines and Keepalive: a value of at most ten digits is valid. Ten digits
+  # is the boundary.
+  - request:
+      testName: deadline/ten-digits
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "9999999999" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            timeoutMs: 9999999999
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+
+  # Origin Validation: same-origin compares the host and the port, so an Origin
+  # with a different port is cross-origin.
+  - request:
+      testName: origin/different-port
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        headers:
+          - name: host
+            value: [ "api.example.com" ]
+          - name: origin
+            value: [ "https://api.example.com:8443" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 403
+      error:
+        code: CODE_PERMISSION_DENIED
+    # Handshake Failures and In-Band Rejections: a Connect error in the response
+    # body sets the code.
+    otherAllowedErrorCodes: [ CODE_CANCELED, CODE_UNKNOWN, CODE_INVALID_ARGUMENT, CODE_DEADLINE_EXCEEDED, CODE_NOT_FOUND, CODE_ALREADY_EXISTS, CODE_RESOURCE_EXHAUSTED, CODE_FAILED_PRECONDITION, CODE_ABORTED, CODE_OUT_OF_RANGE, CODE_UNIMPLEMENTED, CODE_INTERNAL, CODE_UNAVAILABLE, CODE_DATA_LOSS, CODE_UNAUTHENTICATED ]
+
+  # Origin Validation: the host comparison is case-insensitive.
+  - request:
+      testName: origin/host-case-insensitive
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        headers:
+          - name: host
+            value: [ "api.example.com" ]
+          - name: origin
+            value: [ "https://API.Example.COM" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+
+  # WebSocket-Response: a server selects the first offered token whose codec it
+  # supports. JSON is offered first, so it is selected even when the server
+  # also supports Protobuf, and the text body decodes.
+  - request:
+      testName: subprotocol/first-supported-token
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        subprotocols: [ "connectrpc.1+json", "connectrpc.1+proto" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+
+  # Deadlines and Keepalive: a sign is not a digit, so a plus sign makes the
+  # value invalid.
+  - request:
+      testName: deadline/plus-sign
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "+1000" ]
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_INVALID_ARGUMENT
+
+  # Deadlines and Keepalive: the deadline starts when the server accepts the
+  # handshake, and on expiry the server sends M, then S with deadline_exceeded,
+  # and closes with 1000, whether or not the client's M has arrived. This client
+  # sends nothing.
+  - request:
+      testName: deadline/expires-before-metadata
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "200" ]
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_DEADLINE_EXCEEDED
+
+  # Deadlines and Keepalive, Connection Closure: a client that never sends C
+  # leaves the request open, and the deadline still ends the RPC in-band. The
+  # server does not need C to send S.
+  - request:
+      testName: deadline/expires-before-end-stream
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        queryParams:
+          - name: connect-timeout-ms
+            value: [ "200" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      error:
+        code: CODE_DEADLINE_EXCEEDED
+
+  # Origin Validation: the comparison does not remove default ports. A Host
+  # with an explicit :443 does not match an Origin without one, so the handshake
+  # is cross-origin.
+  - request:
+      testName: origin/default-port-not-removed
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        headers:
+          - name: host
+            value: [ "api.example.com:443" ]
+          - name: origin
+            value: [ "https://api.example.com" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 403
+      error:
+        code: CODE_PERMISSION_DENIED
+    # Handshake Failures and In-Band Rejections: a Connect error in the response
+    # body sets the code.
+    otherAllowedErrorCodes: [ CODE_CANCELED, CODE_UNKNOWN, CODE_INVALID_ARGUMENT, CODE_DEADLINE_EXCEEDED, CODE_NOT_FOUND, CODE_ALREADY_EXISTS, CODE_RESOURCE_EXHAUSTED, CODE_FAILED_PRECONDITION, CODE_ABORTED, CODE_OUT_OF_RANGE, CODE_UNIMPLEMENTED, CODE_INTERNAL, CODE_UNAVAILABLE, CODE_DATA_LOSS, CODE_UNAUTHENTICATED ]
+
+  # Origin Validation: an Origin whose host and port both match the Host header
+  # is same-origin.
+  - request:
+      testName: origin/same-host-and-port
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawWebsocketRequest:
+        headers:
+          - name: host
+            value: [ "api.example.com:8443" ]
+          - name: origin
+            value: [ "https://api.example.com:8443" ]
+        messages:
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "M", contents: { text: "[]" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "B", contents: { text: "{}" } }
+          - { type: WEB_SOCKET_MESSAGE_TYPE_TEXT, marker: "C" }
+    expectedResponse:
+      httpStatusCode: 101
+      websocketCloseCode: 1000
+      payloads:
+        - requestInfo:
+            requests:
+              - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest

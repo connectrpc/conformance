@@ -132,6 +132,12 @@ feature of the implementation under test.
   message is smaller than the limit on the wire, when compressed, it should be rejected if
   it would exceed the limit when uncompressed. If not configured, it is assumed that the
   implementation _does_ support a limit.
+* `supports_websocket`: This flag indicates whether the implementation supports WebSocket
+  streaming for the Connect protocol, which carries client streams and bidirectional
+  streams (both half- and full-duplex) over HTTP 1.1. It _requires_ the Connect protocol
+  and HTTP 1.1. If not configured, it is assumed that the implementation does _not_
+  support WebSocket streaming. WebSocket test cases use `COMPRESSION_IDENTITY` and never
+  Connect GET.
 
 ### Config Cases
 
@@ -150,6 +156,7 @@ A single case is defined by the following properties:
 * `use_tls_client_certs`: Whether TLS client certificates are in use. Must be false if
   `use_tls` is false.
 * `use_message_receive_limit`: Whether a message receive limit is in use.
+* `use_websocket`: Whether WebSocket streaming is in use.
 
 A single set of features is expanded into one or more (usually many more) config cases.
 For example, if the features support HTTP 1.1 and HTTP/2, all three protocols, all
@@ -393,6 +400,9 @@ by slashes `/`).
   can contain a slash and therefore represent more than just the final name component. This naming
   convention is amenable to wildcards in test case patterns (useful for selecting which tests to
   run or marking test cases as known to fail).
+
+Test cases that use WebSocket streaming will have an additional component in their full name: `WebSocket:true`.
+The pattern `**/WebSocket:true/**` matches all of them.
 
 Test cases that are run against a [gRPC implementation](#grpc-implementations) will have an additional
 component in their full name: `(grpc server impl)` or `(grpc client impl)`. The former is used in "client"
