@@ -1,0 +1,7 @@
+# The entry for "Error parsing response protocol buffer" in the following doc
+# says these cases should fail with "internal":
+#   https://grpc.io/docs/guides/error/
+# But the connect-go client instead fails with "invalid_argument".
+Connect Unexpected Responses/**/malformed-response-message
+gRPC Unexpected Responses/**/malformed-response-message
+gRPC-Web Unexpected Responses/**/malformed-response-message
