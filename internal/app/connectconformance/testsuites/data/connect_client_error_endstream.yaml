@@ -283,8 +283,8 @@ testCases:
                     payload:
                       text: |
                         { "error": null }
-    expectedResponse:
-      # null error taken as no error, so successful call w/ empty response
+    # null error taken as no error, so successful call w/ empty response
+    expectedResponse: {}
   - request:
       testName: end-stream/null-code
       service: connectrpc.conformance.v1.ConformanceService
