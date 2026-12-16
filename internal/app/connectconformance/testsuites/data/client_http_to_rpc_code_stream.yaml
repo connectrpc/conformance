@@ -57,3 +57,20 @@ testCases:
   expectedResponse:
     error:
       code: CODE_UNAVAILABLE
+- request:
+    testName: full-duplex-bidi-stream/service-unavailable-with-connect-error-body
+    streamType: STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM
+    requestMessages:
+    - "@type": type.googleapis.com/connectrpc.conformance.v1.BidiStreamRequest
+      fullDuplex: true
+      responseDefinition:
+        rawResponse:
+          statusCode: 503
+          headers:
+          - name: content-type
+            value: [ "application/json" ]
+          unary:
+            text: '{"code": "not_found", "message": "from body"}'
+  expectedResponse:
+    error:
+      code: CODE_UNAVAILABLE
