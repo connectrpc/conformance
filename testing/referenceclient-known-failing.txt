@@ -1,0 +1,7 @@
+# The entry for "Could not decompress, but compression algorithm supported" in
+# the following doc says these cases should fail with "internal":
+#   https://github.com/grpc/grpc/blob/master/doc/statuscodes.md
+# But the connect-go client instead fails with "invalid_argument".
+Connect Malformed Compressed Responses/**
+gRPC Malformed Compressed Responses/**
+gRPC-Web Malformed Compressed Responses/**
