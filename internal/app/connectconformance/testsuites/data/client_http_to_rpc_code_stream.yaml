@@ -1,0 +1,76 @@
+name: HTTP to RPC Code Mapping for Streams
+# A stream that gets a non-200 HTTP code must synthesize its RPC code from
+# the HTTP code, for every protocol. A body that looks like a Connect unary
+# error must be ignored: only Connect unary reads an error from a non-200
+# body.
+mode: TEST_MODE_CLIENT
+relevantCodecs:
+- CODEC_PROTO
+relevantCompressions:
+- COMPRESSION_IDENTITY
+testCases:
+- request:
+    testName: server-stream/service-unavailable-with-connect-error-body
+    streamType: STREAM_TYPE_SERVER_STREAM
+    requestMessages:
+    - "@type": type.googleapis.com/connectrpc.conformance.v1.ServerStreamRequest
+      responseDefinition:
+        rawResponse:
+          statusCode: 503
+          headers:
+          - name: content-type
+            value: [ "application/json" ]
+          unary:
+            text: '{"code": "not_found", "message": "from body"}'
+  expectedResponse:
+    error:
+      code: CODE_UNAVAILABLE
+- request:
+    testName: client-stream/service-unavailable-with-connect-error-body
+    streamType: STREAM_TYPE_CLIENT_STREAM
+    requestMessages:
+    - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      responseDefinition:
+        rawResponse:
+          statusCode: 503
+          headers:
+          - name: content-type
+            value: [ "application/json" ]
+          unary:
+            text: '{"code": "not_found", "message": "from body"}'
+  expectedResponse:
+    error:
+      code: CODE_UNAVAILABLE
+- request:
+    testName: half-duplex-bidi-stream/service-unavailable-with-connect-error-body
+    streamType: STREAM_TYPE_HALF_DUPLEX_BIDI_STREAM
+    requestMessages:
+    - "@type": type.googleapis.com/connectrpc.conformance.v1.BidiStreamRequest
+      responseDefinition:
+        rawResponse:
+          statusCode: 503
+          headers:
+          - name: content-type
+            value: [ "application/json" ]
+          unary:
+            text: '{"code": "not_found", "message": "from body"}'
+  expectedResponse:
+    error:
+      code: CODE_UNAVAILABLE
+- request:
+    testName: full-duplex-bidi-stream/service-unavailable-with-connect-error-body
+    streamType: STREAM_TYPE_FULL_DUPLEX_BIDI_STREAM
+    requestMessages:
+    - "@type": type.googleapis.com/connectrpc.conformance.v1.BidiStreamRequest
+      fullDuplex: true
+      responseDefinition:
+        rawResponse:
+          statusCode: 503
+          headers:
+          - name: content-type
+            value: [ "application/json" ]
+          unary:
+            text: '{"code": "not_found", "message": "from body"}'
+  expectedResponse:
+    error:
+      code: CODE_UNAVAILABLE
