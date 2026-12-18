@@ -1,0 +1,79 @@
+name: gRPC Malformed Compressed Responses
+mode: TEST_MODE_CLIENT
+relevantProtocols:
+  - PROTOCOL_GRPC
+relevantCompressions:
+  # Ideally, we'd run this sort of test for any/all compression encodings
+  # supported by the client. But, since it uses a raw HTTP response, we
+  # have to hard-code the compression (raw response config doesn't allow
+  # parameterizing the encoding). So we test with the most likely encoding
+  # to be implemented.
+  - COMPRESSION_GZIP
+relevantCodecs:
+  - CODEC_PROTO
+# These tests verify that a client reports "internal" for a response that is
+# marked as compressed with a supported encoding, but fails to decompress.
+testCases:
+  - request:
+      # The response message is marked as compressed, but its gzip data is
+      # corrupt. The status in the trailers is OK, but the client must report an
+      # internal error.
+      testName: unary/malformed-compressed-response-message
+      streamType: STREAM_TYPE_UNARY
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
+          responseDefinition:
+            rawResponse:
+              status_code: 200
+              headers:
+                - name: content-type
+                  value: [ "application/grpc" ]
+                - name: grpc-encoding
+                  value: [ "gzip" ]
+              stream:
+                items:
+                  - flags: 1
+                    payload:
+                      # A gzip header and an invalid deflate block, in base64.
+                      binary: "H4sIAAAAAAAA/////w=="
+              trailers:
+                - name: "grpc-status"
+                  value: ["0"]
+    expectedResponse:
+      error:
+        code: CODE_INTERNAL
+  - request:
+      # The second response message is marked as compressed, but its gzip data
+      # is corrupt. The client must deliver the first message, then report an
+      # internal error.
+      testName: server-stream/malformed-compressed-response-message
+      streamType: STREAM_TYPE_SERVER_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ServerStreamRequest
+          responseDefinition:
+            rawResponse:
+              status_code: 200
+              headers:
+                - name: content-type
+                  value: [ "application/grpc" ]
+                - name: grpc-encoding
+                  value: [ "gzip" ]
+              stream:
+                items:
+                  - flags: 1
+                    payload:
+                      binary_message:
+                        "@type": "type.googleapis.com/connectrpc.conformance.v1.ServerStreamResponse"
+                      compression: COMPRESSION_GZIP
+                  - flags: 1
+                    payload:
+                      # A gzip header and an invalid deflate block, in base64.
+                      binary: "H4sIAAAAAAAA/////w=="
+              trailers:
+                - name: "grpc-status"
+                  value: ["0"]
+    expectedResponse:
+      payloads:
+        - { }
+      error:
+        code: CODE_INTERNAL
