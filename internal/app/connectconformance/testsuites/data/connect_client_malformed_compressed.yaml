@@ -32,7 +32,10 @@ testCases:
               unary:
                 # A gzip header and an invalid deflate block, in base64.
                 binary: "H4sIAAAAAAAA/////w=="
-    # TODO allow other error codes?
+    # Clients that leave Content-Encoding to the HTTP client may be unable to
+    # tell why reading the body failed. They may report an unknown error.
+    otherAllowedErrorCodes:
+      - CODE_UNKNOWN
     expectedResponse:
       error:
         code: CODE_INTERNAL
