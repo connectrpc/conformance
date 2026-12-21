@@ -208,9 +208,12 @@ func rawResponseRecorder(next connect.ServerFunc) connect.ServerFunc {
 				return setErr
 			}
 			if useRaw {
-				if spec.StreamType != connect.StreamTypeUnary {
+				bidiReq, isBidi := req.(*conformancev1.BidiStreamRequest)
+				fullDuplex := isBidi && bidiReq.GetFullDuplex()
+				if spec.StreamType != connect.StreamTypeUnary && !fullDuplex {
 					// Drain the request stream before sending back the raw response.
-					// This means raw responses cannot be used with full-duplex streams.
+					// A full-duplex client waits for a response before sending more,
+					// so its request stream is left undrained.
 					for {
 						if err := stream.Receive(req); err != nil {
 							break
