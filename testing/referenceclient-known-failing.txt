@@ -13,3 +13,11 @@ gRPC-Web Unexpected Responses/**/malformed-response-message
 Connect Malformed Compressed Responses/**
 gRPC Malformed Compressed Responses/**
 gRPC-Web Malformed Compressed Responses/**
+
+# A client must fail an RPC with "internal" if a response message received
+# over WebSocket fails to decode. But the connect-go client instead fails
+# with "invalid_argument".
+WebSocket Client Proto Framing/**/framing/undecodable-binary-body
+WebSocket Client Unexpected Responses/**/framing/empty-json-body
+WebSocket Client Unexpected Responses/**/framing/undecodable-json-body
+WebSocket Client Unexpected Responses/**/framing/undecodable-json-body-half-duplex

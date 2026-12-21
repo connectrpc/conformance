@@ -150,7 +150,7 @@ testCases:
 
   # WebSocket-Message, Protocol Errors: an empty B payload goes to the codec.
   # The empty JSON message is {}, so an empty payload fails to decode, and the
-  # client fails the RPC with invalid_argument.
+  # client fails the RPC with internal.
   - request:
       testName: framing/empty-json-body
       streamType: STREAM_TYPE_CLIENT_STREAM
@@ -165,7 +165,7 @@ testCases:
               expectedClientCloseCodes: [ 3102 ]
     expectedResponse:
       error:
-        code: CODE_INVALID_ARGUMENT
+        code: CODE_INTERNAL
 
   # WebSocket-Message: M is always JSON, so always text. A binary frame says
   # its payload is Protobuf, so an M in one is a protocol error even if its
@@ -819,9 +819,8 @@ testCases:
       error:
         code: CODE_CANCELED
 
-  # Protocol Errors: a B payload that fails to decode is a protocol error
-  # reported as invalid_argument. The JSON is well-formed, but payload is a
-  # message, not a number.
+  # Protocol Errors: a B payload that fails to decode is a protocol error. The
+  # JSON is well-formed, but payload is a message, not a number.
   - request:
       testName: framing/undecodable-json-body
       streamType: STREAM_TYPE_CLIENT_STREAM
@@ -836,7 +835,7 @@ testCases:
               expectedClientCloseCodes: [ 3102 ]
     expectedResponse:
       error:
-        code: CODE_INVALID_ARGUMENT
+        code: CODE_INTERNAL
 
   # Protocol Errors: on a bidi stream, a B that fails to decode ends the RPC
   # at once. The server sends no S, so a client that waits for one never
@@ -855,7 +854,7 @@ testCases:
               expectedClientCloseCodes: [ 3102 ]
     expectedResponse:
       error:
-        code: CODE_INVALID_ARGUMENT
+        code: CODE_INTERNAL
       payloads:
         - data: "AQID"
 
