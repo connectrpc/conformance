@@ -389,8 +389,9 @@ by slashes `/`).
   test case is relevant to all HTTP versions, so it will run against all versions supported by the
   implementation under test. This component of the name tells us that the failure occurred when run
   using version 1 (which is really HTTP 1.1).
-* `Protocol:PROTOCOL_GRPC_WEB`: Similar to above, this test case is relevant to all protocols. This
-  failure occurred when using the gRPC-Web protocol.
+* `Protocol:PROTOCOL_GRPC_WEB`: The failure occurred when using the gRPC-Web protocol. Unlike the
+  other permutation components, this one is present even when the test suite is relevant to only one
+  protocol, so the pattern `**/Protocol:PROTOCOL_GRPC/**` matches every gRPC test case.
 * `Codec:CODEC_PROTO`: The failure occurred using the "proto" codec (the Protobuf binary format).
 * `Compression:COMPRESSION_IDENTITY`: The failure occurred using "identity" encoding, which actually
   means no compression.
