@@ -881,9 +881,7 @@ func generateTestCasePrefix(suite *conformancev1.TestSuite, cfgCase configCase) 
 	if len(suite.RelevantHttpVersions) != 1 {
 		components = append(components, fmt.Sprintf("HTTPVersion:%d", cfgCase.Version))
 	}
-	if len(suite.RelevantProtocols) != 1 {
-		components = append(components, fmt.Sprintf("Protocol:%s", cfgCase.Protocol))
-	}
+	components = append(components, fmt.Sprintf("Protocol:%s", cfgCase.Protocol))
 	if cfgCase.UseWebSocket {
 		components = append(components, "WebSocket:true")
 	}
