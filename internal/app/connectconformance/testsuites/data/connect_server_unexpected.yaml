@@ -202,3 +202,54 @@ testCases:
     expectedResponse:
       error:
         code: CODE_INTERNAL
+  - request:
+      # The request message is not valid Protobuf. The server must
+      # report an invalid_argument error.
+      testName: unary/malformed-request-message
+      streamType: STREAM_TYPE_UNARY
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
+      rawRequest:
+        verb: POST
+        uri: /connectrpc.conformance.v1.ConformanceService/Unary
+        headers:
+          - name: content-type
+            value: [ "application/proto" ]
+          - name: connect-protocol-version
+            value: [ "1" ]
+        unary:
+          # Three 0xFF bytes in base64, which is not a valid Protobuf message.
+          binary: "////"
+    expectedResponse:
+      httpStatusCode: 400
+      error:
+        code: CODE_INVALID_ARGUMENT
+  - request:
+      # The second request message is not valid Protobuf. The server
+      # must report an invalid_argument error.
+      testName: client-stream/malformed-request-message
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawRequest:
+        verb: POST
+        uri: /connectrpc.conformance.v1.ConformanceService/ClientStream
+        headers:
+          - name: content-type
+            value: [ "application/connect+proto" ]
+          - name: connect-protocol-version
+            value: [ "1" ]
+        stream:
+          items:
+            - flags: 0
+              payload:
+                binary_message:
+                  "@type": "type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest"
+            - flags: 0
+              payload:
+                # Three 0xFF bytes in base64, which is not a valid Protobuf message.
+                binary: "////"
+    expectedResponse:
+      httpStatusCode: 200
+      error:
+        code: CODE_INVALID_ARGUMENT

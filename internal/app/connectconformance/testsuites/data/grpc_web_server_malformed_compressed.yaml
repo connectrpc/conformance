@@ -1,0 +1,80 @@
+name: gRPC-Web Malformed Compressed Requests
+mode: TEST_MODE_SERVER
+relevantProtocols:
+  - PROTOCOL_GRPC_WEB
+relevantCompressions:
+  # Ideally, we'd run this sort of test for any/all compression encodings
+  # supported by the server. But, since it uses a raw HTTP request, we
+  # have to hard-code the compression (raw request config doesn't allow
+  # parameterizing the encoding). So we test with the most likely encoding
+  # to be implemented.
+  #
+  # This setting also configures the reference client that sends the raw
+  # request. It must accept the encoding, because the server may use it to
+  # compress the response. Otherwise, the client rejects the response, and
+  # the test sees the client's error instead of the server's.
+  - COMPRESSION_GZIP
+relevantCodecs:
+  - CODEC_PROTO
+# These tests verify that a server rejects a request that is marked as
+# compressed with a supported encoding, but fails to decompress.
+testCases:
+  - request:
+      # The request message is marked as compressed, but its gzip data is
+      # corrupt. The server must report an invalid_argument error, or an
+      # internal error (matching gRPC's status code guide).
+      testName: unary/malformed-compressed-request-message
+      streamType: STREAM_TYPE_UNARY
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.UnaryRequest
+      rawRequest:
+        verb: POST
+        uri: /connectrpc.conformance.v1.ConformanceService/Unary
+        headers:
+          - name: content-type
+            value: [ "application/grpc-web" ]
+          - name: grpc-encoding
+            value: [ "gzip" ]
+        stream:
+          items:
+            - flags: 1
+              payload:
+                # A gzip header and an invalid deflate block, in base64.
+                binary: "H4sIAAAAAAAA/////w=="
+    otherAllowedErrorCodes:
+      - CODE_INTERNAL
+    expectedResponse:
+      error:
+        code: CODE_INVALID_ARGUMENT
+  - request:
+      # The second request message is marked as compressed, but its gzip data
+      # is corrupt. The server must report an invalid_argument error, or an
+      # internal error (matching gRPC's status code guide).
+      testName: client-stream/malformed-compressed-request-message
+      streamType: STREAM_TYPE_CLIENT_STREAM
+      requestMessages:
+        - "@type": type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest
+      rawRequest:
+        verb: POST
+        uri: /connectrpc.conformance.v1.ConformanceService/ClientStream
+        headers:
+          - name: content-type
+            value: [ "application/grpc-web" ]
+          - name: grpc-encoding
+            value: [ "gzip" ]
+        stream:
+          items:
+            - flags: 1
+              payload:
+                binary_message:
+                  "@type": "type.googleapis.com/connectrpc.conformance.v1.ClientStreamRequest"
+                compression: COMPRESSION_GZIP
+            - flags: 1
+              payload:
+                # A gzip header and an invalid deflate block, in base64.
+                binary: "H4sIAAAAAAAA/////w=="
+    otherAllowedErrorCodes:
+      - CODE_INTERNAL
+    expectedResponse:
+      error:
+        code: CODE_INVALID_ARGUMENT
