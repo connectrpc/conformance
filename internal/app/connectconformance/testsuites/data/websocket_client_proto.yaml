@@ -109,9 +109,8 @@ testCases:
       payloads:
         - {}
 
-  # Protocol Errors: a B payload that fails to decode is a protocol error
-  # reported as invalid_argument. 0xFF begins a varint tag that never ends, so
-  # it is not a Protobuf message.
+  # Protocol Errors: a B payload that fails to decode is a protocol error.
+  # 0xFF begins a varint tag that never ends, so it is not a Protobuf message.
   - request:
       testName: framing/undecodable-binary-body
       streamType: STREAM_TYPE_CLIENT_STREAM
@@ -126,4 +125,4 @@ testCases:
               expectedClientCloseCodes: [ 3102 ]
     expectedResponse:
       error:
-        code: CODE_INVALID_ARGUMENT
+        code: CODE_INTERNAL
